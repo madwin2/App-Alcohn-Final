@@ -219,7 +219,7 @@ const EVENTO_SELECT = `
   ancho_real_previo, largo_real_previo,
   ancho_fabricacion_mm_previo, largo_fabricacion_mm_previo,
   programa_id_previo, fabricacion_estado_previo, venta_estado_previo,
-  sellos (
+  sellos!sello_rehacer_eventos_sello_id_fkey (
     diseno, item_type, item_config,
     ordenes ( clientes ( nombre, apellido ) )
   )

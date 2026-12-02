@@ -96,7 +96,10 @@ export default function ErroresPage() {
         if (loadId !== loadIdRef.current) return;
         toast({
           title: 'No se pudo cargar la hoja de errores',
-          description: err instanceof Error ? err.message : 'Error al consultar rehaceres',
+          description:
+            err instanceof Error
+              ? err.message
+              : (err as { message?: string } | null)?.message || 'Error al consultar rehaceres',
           variant: 'destructive',
         });
         setRows([]);
