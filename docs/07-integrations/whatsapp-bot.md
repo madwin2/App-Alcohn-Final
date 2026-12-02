@@ -56,6 +56,14 @@ Ver [mensajes-al-cliente.md](../04-business-rules/mensajes-al-cliente.md#reglas-
 
 Secretos de la edge: `BOT_WEBHOOK_URL`, `WEBHOOK_TOKEN`, `BOT_WEBHOOK_TIMEOUT_MS`, `COSTO_ENVIO_SUCURSAL`, `COSTO_ENVIO_DOMICILIO`, `SUPABASE_SERVICE_ROLE_KEY`. Frontend: `VITE_ORDER_WEBHOOK_FUNCTION_NAME` (default `webhook-bot`).
 
+Desde el 02/12/2026 los montos de Correo del aviso de sello listo salen primero de `costos_de_envio` (Correo Argentino, activo); `COSTO_ENVIO_*` y el respaldo fijo ($7.000 / $9.000) solo si la tabla no responde.
+
+## Cobro en el aviso de sello listo (02/12/2026)
+
+- Andreani: restante del producto + link de Andreani.
+- Correo Argentino o sin empresa: restante + opciones sucursal / domicilio (plantilla `pedido_listo_opciones`, cuyo texto dice "envío Correo Argentino").
+- Retiro, Vía Cargo y DHL: solo el restante del producto, sin montos de envío (`envio_paga_aparte` = true para Vía Cargo y DHL). Antes Vía Cargo y DHL caían con Correo y recibían la plantilla de Correo.
+
 ## Datos de envío cargados por Francisco (18/11/2026)
 
 - Solo Correo Argentino y Vía Cargo, en la etapa posterior a la foto del sello listo.

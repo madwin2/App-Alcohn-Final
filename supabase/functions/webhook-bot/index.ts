@@ -8,7 +8,8 @@ const BOT_WEBHOOK_TIMEOUT = Number(Deno.env.get("BOT_WEBHOOK_TIMEOUT_MS")) ||
   120000; // WhatsApp puede tardar al subir media
 
 /** Defaults alineados con `messages.json` del bot (Correo Argentino). */
-const DEFAULT_COSTO_ENVIO_SUCURSAL = 6000;
+// Respaldo si no se puede leer `costos_de_envio` (Correo Argentino).
+const DEFAULT_COSTO_ENVIO_SUCURSAL = 7000;
 const DEFAULT_COSTO_ENVIO_DOMICILIO = 9000;
 
 const corsHeaders = {
@@ -148,6 +149,44 @@ const esEmpresaRetiro = (empresaRaw: unknown): boolean => {
       ? ""
       : String(empresaRaw).trim().toLowerCase();
   return t === "retiro" || t === "retiro en persona";
+};
+
+/**
+ * Empresas cuyo envío NO nos paga el cliente a nosotros: Vía Cargo (paga al
+ * retirar) y DHL (exterior, se cotiza aparte). Cobramos solo el restante del
+ * producto; nunca las opciones sucursal/domicilio de Correo Argentino.
+ */
+const esEmpresaEnvioPagaAparte = (empresaRaw: unknown): boolean => {
+  const t =
+    empresaRaw === null || empresaRaw === undefined
+      ? ""
+      : String(empresaRaw).trim().toLowerCase().replace(/[\s.]+/g, "");
+  return t.includes("viacargo") || t.includes("dhl");
+};
+
+/** Costo activo de Correo Argentino en `costos_de_envio` (misma fuente que get_shipping_cost). */
+const leerCostoCorreo = async (
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  servicio: "Sucursal" | "Domicilio",
+): Promise<number | null> => {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from("costos_de_envio")
+      .select("costo")
+      .eq("empresa", "Correo Argentino")
+      .eq("servicio", servicio)
+      .eq("activo", true)
+      .order("activo_desde", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !data) return null;
+    const n = toNumber((data as { costo?: unknown }).costo);
+    return n > 0 ? n : null;
+  } catch (_err) {
+    return null;
+  }
 };
 
 const tieneEmpresaEnvioAsignada = (empresaRaw: unknown): boolean => {
@@ -643,12 +682,17 @@ Deno.serve(async (req: Request) => {
         const sellosParaReglaEnvio = countSellosTipoSello(rawSellos);
         const envioGratisPorCantidad = sellosParaReglaEnvio >= 3;
 
+        // Correo Argentino: primero la tabla `costos_de_envio` (la que usa la
+        // app para el restante), después env, después el respaldo fijo.
         const costoEnvioSucursal = envioGratisPorCantidad
           ? 0
-          : toNumber(Deno.env.get("COSTO_ENVIO_SUCURSAL")) || DEFAULT_COSTO_ENVIO_SUCURSAL;
+          : (await leerCostoCorreo(supabase, "Sucursal")) ||
+            toNumber(Deno.env.get("COSTO_ENVIO_SUCURSAL")) ||
+            DEFAULT_COSTO_ENVIO_SUCURSAL;
         const costoEnvioDomicilio = envioGratisPorCantidad
           ? 0
-          : toNumber(Deno.env.get("COSTO_ENVIO_DOMICILIO")) ||
+          : (await leerCostoCorreo(supabase, "Domicilio")) ||
+            toNumber(Deno.env.get("COSTO_ENVIO_DOMICILIO")) ||
             DEFAULT_COSTO_ENVIO_DOMICILIO;
 
         const restanteOpcionSucursal = Math.max(
@@ -687,7 +731,8 @@ Deno.serve(async (req: Request) => {
         // Reglas de cobro (solo último sello / pedido completado):
         // - Andreani: restante del producto (el envío se paga en el link).
         // - Sin empresa: restante del producto, sin montos de envío (preguntar Andreani vs Correo).
-        // - Correo / otros: restante + opciones sucursal / domicilio.
+        // - Retiro / Vía Cargo / DHL: restante del producto, sin montos de envío.
+        // - Correo Argentino: restante + opciones sucursal / domicilio.
         // - Si no es el último: no forzar cobro global.
         const esAndreani = esEmpresaAndreani(
           empresaEnvioOrden,
@@ -695,7 +740,9 @@ Deno.serve(async (req: Request) => {
         );
         const tieneEmpresaEnvio = tieneEmpresaEnvioAsignada(empresaEnvioOrden);
         const esRetiro = esEmpresaRetiro(empresaEnvioOrden);
+        const envioPagaAparte = !esAndreani && esEmpresaEnvioPagaAparte(empresaEnvioOrden);
         body.datos.es_andreani = esAndreani;
+        body.datos.envio_paga_aparte = envioPagaAparte;
         body.datos.tiene_envio_seleccionado = tieneEmpresaEnvio || esRetiro;
         body.datos.pedir_empresa_envio = !tieneEmpresaEnvio && !esRetiro && !esAndreani;
 
@@ -745,8 +792,13 @@ Deno.serve(async (req: Request) => {
             delete body.datos.costo_envio_sucursal;
             delete body.datos.costo_envio_domicilio;
             delete body.datos.costo_envio;
-          } else if (esRetiro) {
+          } else if (esRetiro || envioPagaAparte) {
+            // Retiro: no hay envío. Vía Cargo / DHL: el envío no nos lo pagan a
+            // nosotros. En los tres, solo el restante del producto y sin montos
+            // de Correo (antes Vía Cargo caía en "Correo / otros" y recibía la
+            // plantilla pedido_listo_opciones, que dice "envío Correo Argentino").
             const restanteProducto = saldoProductosParaEnvio;
+            delete body.datos.costo_envio;
             body.datos.tipo_mensaje_restante = "restante_producto";
             body.datos.pedir_empresa_envio = false;
             body.datos.restante_a_pagar = restanteProducto;
