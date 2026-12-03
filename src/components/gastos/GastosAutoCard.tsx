@@ -6,7 +6,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { Estado, Panel, formatArs, formatArsCorto, formatUsd, type Tono } from '@/components/economia/controlGastosUi';
-import { PAGO_AUTOMATICO_PREFIJO, type ConceptoValuado, type GastoProveedor, type ValuacionMes } from '@/lib/gastos/gastosAuto';
+import {
+  DESTINO_DETALLE,
+  DESTINO_LABEL,
+  PAGO_AUTOMATICO_PREFIJO,
+  agruparPorDestino,
+  type ConceptoValuado,
+  type GastoDestino,
+  type GastoProveedor,
+  type ValuacionMes,
+} from '@/lib/gastos/gastosAuto';
 import {
   createPagoUsd,
   deletePagoUsd,
@@ -60,6 +69,9 @@ export function GastosAutoCard({ mes, etiquetaMes, valuacion, data, blueHoy, loa
   const { toast } = useToast();
   const [syncing, setSyncing] = useState(false);
   const [abierto, setAbierto] = useState<GastoProveedor | null>(null);
+  // 2026-12-03: también por destino (Francisco, web, app, publicidad, general).
+  const [vista, setVista] = useState<'proveedor' | 'destino'>('proveedor');
+  const [abiertoDestino, setAbiertoDestino] = useState<GastoDestino | null>(null);
   const [pagoOpen, setPagoOpen] = useState(false);
 
   const fechaInicio = data?.config.fechaInicio ?? '';
@@ -81,6 +93,9 @@ export function GastosAutoCard({ mes, etiquetaMes, valuacion, data, blueHoy, loa
     }
     return m;
   }, [valuacion]);
+
+  const porDestino = useMemo(() => agruparPorDestino(valuacion?.conceptos ?? []), [valuacion]);
+  const sumaDestinos = porDestino.reduce((s, g) => s + g.ars, 0);
 
   async function sincronizar() {
     setSyncing(true);
@@ -143,7 +158,63 @@ export function GastosAutoCard({ mes, etiquetaMes, valuacion, data, blueHoy, loa
             <span className="text-sm text-muted-foreground">en el mes, con IVA</span>
           </div>
 
-          <ul className="mt-6 divide-y divide-white/[0.06]">
+          <div className="mt-5 inline-flex rounded-full bg-white/[0.05] p-0.5 text-xs" role="tablist" aria-label="Agrupar gastos">
+            {(['proveedor', 'destino'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={vista === v}
+                onClick={() => setVista(v)}
+                className={cn('rounded-full px-3 py-1 transition-colors', vista === v ? 'bg-white/[0.12] text-foreground' : 'text-muted-foreground')}
+              >
+                {v === 'proveedor' ? 'Por proveedor' : 'Por destino'}
+              </button>
+            ))}
+          </div>
+
+          {vista === 'destino' ? (
+            <ul className="mt-3 divide-y divide-white/[0.06]">
+              {porDestino.length === 0 ? (
+                <li className="py-3.5 text-sm text-muted-foreground">Sin gastos automáticos este mes.</li>
+              ) : null}
+              {porDestino.map((g) => {
+                const open = abiertoDestino === g.destino;
+                return (
+                  <li key={g.destino}>
+                    <button
+                      type="button"
+                      onClick={() => setAbiertoDestino(open ? null : g.destino)}
+                      className="flex w-full items-center gap-4 py-3.5 text-left"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm">{DESTINO_LABEL[g.destino]}</p>
+                        <p className="text-xs text-muted-foreground">{DESTINO_DETALLE[g.destino]}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-medium tabular-nums">{formatArs(g.ars)}</p>
+                        {sumaDestinos > 0 ? (
+                          <p className="text-xs tabular-nums text-muted-foreground">{Math.round((g.ars / sumaDestinos) * 100)}% del mes</p>
+                        ) : null}
+                      </div>
+                      <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
+                    </button>
+                    {open ? (
+                      <ul className="mb-3 space-y-1.5 rounded-2xl bg-white/[0.03] px-4 py-3">
+                        {g.rubros.map((r) => (
+                          <li key={r.rubro} className="flex justify-between gap-4 text-xs">
+                            <span className="min-w-0 truncate text-muted-foreground">{r.rubro}</span>
+                            <span className="shrink-0 tabular-nums">{formatArs(r.ars)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+          <ul className="mt-3 divide-y divide-white/[0.06]">
             {FUENTES.map((f) => {
               const g = porFuente.get(f.proveedor);
               const estado = estadoFuente(f.proveedor);
@@ -200,6 +271,7 @@ export function GastosAutoCard({ mes, etiquetaMes, valuacion, data, blueHoy, loa
               </li>
             ) : null}
           </ul>
+          )}
 
           {valuacion && valuacion.usdBase > 0 ? (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/[0.04] px-4 py-3.5">

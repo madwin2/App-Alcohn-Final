@@ -150,13 +150,19 @@ async function syncOpenAI(db: SupabaseClient, cfg: Config, hoy: string, rango?: 
   const endTime = Math.floor(Date.parse(`${hasta}T00:00:00Z`) / 1000) + 86_400;
   const rows: RegistroInput[] = [];
   let page: string | null = null;
+  // 2026-12-03: desde el 03/11 cada corrida chocaba con el límite de 30 consultas por minuto (el rango de
+  // 7 días entra en una página). Tope de páginas, corte si la página se repite y pausa entre páginas.
+  const vistas = new Set<string>();
+  let paginas = 0;
   do {
+    if (paginas > 0) await new Promise((ok) => setTimeout(ok, 2100));
+    if (++paginas > 15) throw new Error(`costs: más de 15 páginas para ${desde} → ${hasta}`);
     const qs = new URLSearchParams({ start_time: String(startTime), end_time: String(endTime), bucket_width: "1d", limit: "31" });
     qs.append("group_by", "project_id");
     if (page) qs.set("page", page);
     const res = await fetch(`https://api.openai.com/v1/organization/costs?${qs}`, { headers });
     const j = await res.json();
-    if (!res.ok) throw new Error(`costs: ${j?.error?.message ?? res.status}`);
+    if (!res.ok) throw new Error(`costs (página ${paginas}): ${j?.error?.message ?? res.status}`);
     for (const bucket of j.data ?? []) {
       const fecha = new Date(Number(bucket.start_time) * 1000).toISOString().slice(0, 10);
       for (const r of bucket.results ?? []) {
@@ -172,7 +178,8 @@ async function syncOpenAI(db: SupabaseClient, cfg: Config, hoy: string, rango?: 
         });
       }
     }
-    page = j.has_more ? j.next_page : null;
+    page = j.has_more && j.next_page && !vistas.has(String(j.next_page)) ? String(j.next_page) : null;
+    if (page) vistas.add(page);
   } while (page);
 
   const n = await reemplazarRegistrosRango(db, "openai", desde, hasta, rows);

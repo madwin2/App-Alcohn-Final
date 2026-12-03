@@ -18,3 +18,19 @@
 - Cada paso deja una fila en `gastos_sync_log`; si falta un secreto el paso queda «sin configurar».
 - Disparadores: cron `gastos-sync-diario` (07:00 AR) y botón «Actualizar ahora» en Gastos. El script de Google se programa dentro de Google Ads (diario, ~06:00).
 - WhatsApp (2026-12-03): Meta da **1.000 respuestas de servicio gratis por mes**; pasado el cupo se cobran (noviembre 2026: del 17 al 30). Las plantillas de marketing y utilidad se cobran siempre. Ver [Q-ECO-006](../14-open-questions/economia.md#q-eco-006).
+
+## Por destino (2026-12-03)
+
+La tarjeta de Gastos automáticos tiene un selector **Por proveedor / Por destino**. «Por destino» agrupa los mismos montos (pesos con IVA) según a qué parte del negocio sirven (`destinoDeConcepto` en `src/lib/gastos/gastosAuto.ts`):
+
+| Destino | Qué entra |
+|---|---|
+| Francisco | WhatsApp (mensajes de Meta), Claude (todo: el 17–30/11 lo facturado coincidió con el uso que registra el bot en `uso_ia`), proyectos de OpenAI con «Francisco» en el nombre (y el viejo «analizador imagenes»), Hetzner |
+| Web | Proyectos de OpenAI con «Web» en el nombre |
+| App interna | Proyectos de OpenAI con «App» en el nombre |
+| Publicidad | Meta Ads, Google Ads |
+| General | Supabase, Vercel, suscripciones y otros proyectos de OpenAI |
+
+Si se crea un proyecto nuevo de OpenAI, ponerle «Francisco», «Web» o «App» en el nombre para que caiga en su destino. Claude no se puede separar por API: todo está en el workspace Default; si algún día la web o la app usan Claude, conviene darles su propio workspace.
+
+OpenAI: del 03/11 al 03/12 cada sincronización chocó con el límite de 30 consultas por minuto de `organization/costs` y no se cargó nada. Desde el 03/12 la paginación tiene tope, corta si se repite una página y espera 2 s entre páginas.

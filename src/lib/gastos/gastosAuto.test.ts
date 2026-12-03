@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { emptyBundle } from '@/lib/gastos/monthlyEconomiaCosts';
 import {
   DEFAULT_CONTROL_GASTOS_CONFIG as CFG,
+  agruparPorDestino,
+  destinoDeConcepto,
   calcularMesEnCurso,
   calcularObjetivoSellos,
   calcularVentasNecesarias,
@@ -15,6 +17,7 @@ import {
   valuarGastosPorMes,
   valuarMes,
   valuarUsdDelMes,
+  type ConceptoValuado,
   type GastoRegistro,
   type PagoUsd,
 } from './gastosAuto';
@@ -434,5 +437,43 @@ describe('completarPagosAutomaticos', () => {
     const regs = [reg({ fecha: '2026-08-05', monto: 10 }), reg({ fecha: '2026-08-06', moneda: 'ARS', monto: 99999 })];
     const out = completarPagosAutomaticos(regs, [], cot.filter((c) => c.fecha !== '2026-09-10'), '2026-10-07');
     expect(out[0]).toMatchObject({ usd: 10, cotizacion: 1545 });
+  });
+});
+
+describe('por destino (2026-12-03)', () => {
+  const c = (proveedor: ConceptoValuado['proveedor'], concepto: string, ars: number): ConceptoValuado => ({
+    proveedor, concepto, ars, categoria: 'automatizaciones', moneda: 'USD', montoOriginal: ars / 1000,
+  });
+
+  it('WhatsApp, Claude, OpenAI de Francisco y Hetzner son de Francisco', () => {
+    expect(destinoDeConcepto(c('whatsapp', 'Plantillas de marketing', 1)).destino).toBe('francisco');
+    expect(destinoDeConcepto(c('anthropic', 'Default · claude-sonnet-5-5', 1))).toEqual({ destino: 'francisco', rubro: 'Cerebro (Claude)' });
+    expect(destinoDeConcepto(c('openai', 'Adaptador logos para Francisco', 1)).destino).toBe('francisco');
+    expect(destinoDeConcepto(c('openai', 'analizador imagenes', 1)).destino).toBe('francisco');
+    expect(destinoDeConcepto(c('recurrente', 'Hetzner', 1)).destino).toBe('francisco');
+  });
+
+  it('la web y la app por el nombre del proyecto de OpenAI; anuncios a publicidad; el resto general', () => {
+    expect(destinoDeConcepto(c('openai', 'Adaptador Logos para la Web', 1)).destino).toBe('web');
+    expect(destinoDeConcepto(c('openai', 'Analizador Imagenes para la Web', 1)).destino).toBe('web');
+    expect(destinoDeConcepto(c('openai', 'Adaptador Logos para la App', 1)).destino).toBe('app');
+    expect(destinoDeConcepto(c('meta_ads', 'Campaña X', 1)).destino).toBe('publicidad');
+    expect(destinoDeConcepto(c('openai', 'Automatizaciones Alcohn Envios', 1)).destino).toBe('general');
+    expect(destinoDeConcepto(c('recurrente', 'Supabase', 1)).destino).toBe('general');
+  });
+
+  it('agrupa por destino y rubro, de mayor a menor, sin destinos vacíos', () => {
+    const g = agruparPorDestino([
+      c('whatsapp', 'Plantillas de marketing', 100),
+      c('whatsapp', 'Plantillas de utilidad', 50),
+      c('anthropic', 'Default · claude-sonnet-5-5', 300),
+      c('openai', 'Adaptador Logos para la Web', 20),
+      c('recurrente', 'Supabase', 0),
+    ]);
+    expect(g.map((x) => [x.destino, x.ars])).toEqual([['francisco', 450], ['web', 20]]);
+    expect(g[0].rubros).toEqual([
+      { rubro: 'Cerebro (Claude)', ars: 300 },
+      { rubro: 'Mensajes de WhatsApp (Meta)', ars: 150 },
+    ]);
   });
 });

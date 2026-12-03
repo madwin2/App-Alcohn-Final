@@ -80,6 +80,85 @@ export type ConceptoValuado = {
   ars: number;
 };
 
+// ─── Por destino (2026-12-03) ───
+// Para saber cuánto gasta cada cosa: Francisco (el bot de WhatsApp), la web, la app, la publicidad y lo
+// compartido. Claude va entero a Francisco: el 17–30/11 lo que facturó Anthropic (US$ 68,3) coincide con
+// lo que registra el bot en su tabla uso_ia (US$ 67,9). OpenAI se separa por el nombre del proyecto.
+
+export type GastoDestino = 'francisco' | 'web' | 'app' | 'publicidad' | 'general';
+
+export const DESTINO_LABEL: Record<GastoDestino, string> = {
+  francisco: 'Francisco',
+  web: 'Web',
+  app: 'App interna',
+  publicidad: 'Publicidad',
+  general: 'General',
+};
+
+export const DESTINO_DETALLE: Record<GastoDestino, string> = {
+  francisco: 'El bot de WhatsApp: mensajes, cerebro, imágenes y servidor',
+  web: 'Generador de muestras y adaptador de logos de alcohnsellos.com',
+  app: 'Herramientas de la app interna',
+  publicidad: 'Anuncios en Meta y Google',
+  general: 'Base de datos, hosting y suscripciones del equipo',
+};
+
+export const GASTO_DESTINOS: GastoDestino[] = ['francisco', 'web', 'app', 'publicidad', 'general'];
+
+/** Proyectos de OpenAI de Francisco que no dicen "Francisco" en el nombre (el viejo, hasta 2026-10-09). */
+const OPENAI_FRANCISCO_SIN_NOMBRE = new Set(['analizador imagenes']);
+
+/** A qué destino va un concepto y en qué rubro (dentro del destino). */
+export function destinoDeConcepto(c: Pick<ConceptoValuado, 'proveedor' | 'concepto'>): { destino: GastoDestino; rubro: string } {
+  const nombre = String(c.concepto || '').trim().toLowerCase();
+  switch (c.proveedor) {
+    case 'meta_ads':
+      return { destino: 'publicidad', rubro: 'Meta Ads' };
+    case 'google_ads':
+      return { destino: 'publicidad', rubro: 'Google Ads' };
+    case 'whatsapp':
+      return { destino: 'francisco', rubro: 'Mensajes de WhatsApp (Meta)' };
+    case 'anthropic':
+      return { destino: 'francisco', rubro: 'Cerebro (Claude)' };
+    case 'openai':
+      if (/francisco/.test(nombre) || OPENAI_FRANCISCO_SIN_NOMBRE.has(nombre)) {
+        return { destino: 'francisco', rubro: 'Imágenes y visión (OpenAI)' };
+      }
+      if (/\bweb\b/.test(nombre)) return { destino: 'web', rubro: 'OpenAI' };
+      if (/\bapp\b/.test(nombre)) return { destino: 'app', rubro: 'OpenAI' };
+      return { destino: 'general', rubro: 'OpenAI (otros proyectos)' };
+    case 'recurrente':
+      if (/hetzner/.test(nombre)) return { destino: 'francisco', rubro: 'Servidor (Hetzner)' };
+      return { destino: 'general', rubro: c.concepto };
+    default:
+      return { destino: 'general', rubro: c.concepto };
+  }
+}
+
+export type GrupoDestino = {
+  destino: GastoDestino;
+  ars: number;
+  rubros: Array<{ rubro: string; ars: number }>;
+};
+
+/** Pesos con IVA del mes agrupados por destino y rubro, de mayor a menor. Sin destinos vacíos. */
+export function agruparPorDestino(conceptos: ConceptoValuado[]): GrupoDestino[] {
+  const grupos = new Map<GastoDestino, Map<string, number>>();
+  for (const c of conceptos) {
+    if (!(c.ars > 0)) continue;
+    const { destino, rubro } = destinoDeConcepto(c);
+    const rubros = grupos.get(destino) ?? new Map<string, number>();
+    rubros.set(rubro, (rubros.get(rubro) ?? 0) + c.ars);
+    grupos.set(destino, rubros);
+  }
+  return GASTO_DESTINOS.filter((d) => grupos.has(d)).map((destino) => {
+    const rubros = [...grupos.get(destino)!.entries()]
+      .map(([rubro, ars]) => ({ rubro, ars }))
+      .sort((a, b) => b.ars - a.ars);
+    return { destino, ars: rubros.reduce((s, r) => s + r.ars, 0), rubros };
+  });
+}
+
 export type ValuacionMes = {
   mes: string;
   usdBase: number;
