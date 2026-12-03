@@ -31,6 +31,7 @@
 - **Impacto**: bajo-medio (hoy se estima 2 %, configurable en `control_gastos_config.otros_impuestos_usd_pct`).
 
 ### Q-ECO-006
-- **Módulo**: Gastos · **Estado**: abierta
+- **Módulo**: Gastos · **Estado**: resuelta parcialmente (2026-12-03)
 - **Pregunta**: ¿Dónde se factura el costo de conversaciones de WhatsApp Business (bot)? ¿Es la misma cuenta que la publicidad?
-- **Impacto**: bajo (fuera de la Etapa 1).
+- **Impacto**: bajo.
+- **Respuesta**: el costo ya se carga solo en Gastos automáticos (proveedor `whatsapp`, ver [gastos automáticos](../07-integrations/gastos-automaticos.md)). Se supone que llega a la tarjeta en USD como Meta Ads (misma facturación de Meta): falta confirmarlo con el resumen de la tarjeta.

@@ -327,6 +327,14 @@ describe('publicidadArsAUsd', () => {
       ['USD', 100],
     ]);
   });
+  it('WhatsApp (misma facturación de Meta) también pasa a USD', () => {
+    const out = publicidadArsAUsd(
+      [reg({ fecha: '2026-10-07', moneda: 'ARS', monto: 3200, proveedor: 'whatsapp', categoria: 'automatizaciones' })],
+      cots,
+      1545,
+    );
+    expect(out.map((r) => [r.moneda, r.monto])).toEqual([['USD', 2]]);
+  });
   it('no toca recurrentes ni lo que ya está en USD', () => {
     const r1 = reg({ moneda: 'ARS', monto: 5000, proveedor: 'recurrente', categoria: 'automatizaciones' });
     const r2 = reg({ moneda: 'USD', monto: 10 });

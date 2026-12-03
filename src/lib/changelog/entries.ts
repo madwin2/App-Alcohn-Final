@@ -1622,6 +1622,19 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 89,
+    date: '2026-12-03',
+    title: 'WhatsApp en gastos',
+    version: '2.07',
+    slides: [
+      {
+        heading: 'Lo que cobra Meta por WhatsApp, en Gastos automáticos',
+        body: 'Gastos automáticos suma WhatsApp: lo que cobra Meta por los mensajes de plantillas (marketing y utilidad) y por las respuestas cuando se pasa el cupo gratis del mes. Se carga solo todos los días y entra en Economía con IVA, igual que Meta Ads.',
+        icon: MessageCircle,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

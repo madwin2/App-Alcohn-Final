@@ -13,7 +13,7 @@ import type { ResumenHabiles } from '@/lib/gastos/diasHabiles';
 
 export type GastoAutoCategoria = 'publicidad' | 'automatizaciones' | 'gastos_varios';
 export type GastoMoneda = 'USD' | 'ARS';
-export type GastoProveedor = 'meta_ads' | 'google_ads' | 'openai' | 'anthropic' | 'recurrente' | 'manual';
+export type GastoProveedor = 'meta_ads' | 'google_ads' | 'openai' | 'anthropic' | 'whatsapp' | 'recurrente' | 'manual';
 
 export const GASTO_AUTO_CATEGORIAS: GastoAutoCategoria[] = ['publicidad', 'automatizaciones', 'gastos_varios'];
 
@@ -22,6 +22,7 @@ export const PROVEEDOR_LABEL: Record<GastoProveedor, string> = {
   google_ads: 'Google Ads',
   openai: 'OpenAI',
   anthropic: 'Claude',
+  whatsapp: 'WhatsApp',
   recurrente: 'Recurrente',
   manual: 'Manual',
 };
@@ -539,8 +540,11 @@ export function estimarFijos(actual: FixedCostsMonth, anterior: FixedCostsMonth 
   return { total, estimado, faltan };
 }
 
-/** Plataformas de publicidad que facturan en pesos pero llegan a la tarjeta en dólares. */
-const PUBLICIDAD_COBRADA_EN_USD: ReadonlySet<GastoProveedor> = new Set(['meta_ads', 'google_ads']);
+/**
+ * Plataformas que facturan en pesos pero llegan a la tarjeta en dólares. WhatsApp (2026-12-03) va por
+ * la misma facturación de Meta que los anuncios.
+ */
+const PUBLICIDAD_COBRADA_EN_USD: ReadonlySet<GastoProveedor> = new Set(['meta_ads', 'google_ads', 'whatsapp']);
 
 export type CotizacionDia = { fecha: string; oficial: number | null; blue: number };
 

@@ -23,6 +23,7 @@ const FUENTES: Array<{ proveedor: GastoProveedor; label: string; detalle: string
   { proveedor: 'google_ads', label: 'Google Ads', detalle: 'Búsqueda y display' },
   { proveedor: 'openai', label: 'OpenAI', detalle: 'Imágenes web y automatizaciones' },
   { proveedor: 'anthropic', label: 'Claude', detalle: 'API de Anthropic' },
+  { proveedor: 'whatsapp', label: 'WhatsApp', detalle: 'Mensajes de plantillas (Meta)' },
   { proveedor: 'recurrente', label: 'Recurrentes', detalle: 'Apps, servidor y suscripciones' },
 ];
 
@@ -31,6 +32,7 @@ const SYNC_KEY: Partial<Record<GastoProveedor, string>> = {
   google_ads: 'google_ads',
   openai: 'openai',
   anthropic: 'anthropic',
+  whatsapp: 'whatsapp',
   recurrente: 'recurrentes',
 };
 

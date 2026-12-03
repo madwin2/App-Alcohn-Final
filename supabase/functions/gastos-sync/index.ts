@@ -1,5 +1,5 @@
 // Sincronización diaria de gastos (PLAN_CONTROL_GASTOS.md, Etapa 1).
-// Pasos: cotización dólar blue → recurrentes del mes → Meta Ads → OpenAI → Claude (Anthropic).
+// Pasos: cotización dólar blue → recurrentes del mes → Meta Ads → OpenAI → Claude (Anthropic) → WhatsApp.
 // Cada paso es independiente: si falta un secreto se saltea; si falla se registra en `gastos_sync_log`.
 // Lo llama el cron `gastos-sync-diario` (07:00 AR) y el botón "Actualizar ahora" de Gastos.
 // Carga histórica de Meta (una vez): POST { "meta_desde": "YYYY-MM-DD" } → solo Meta, de a un mes.
@@ -243,6 +243,57 @@ async function syncAnthropic(db: SupabaseClient, cfg: Config, hoy: string, rango
 }
 
 // ---------------------------------------------------------------------------
+// WhatsApp (mensajes de Meta, 2026-12-03): el bot trae cada 2 h el costo real de pricing_analytics a
+// `meta_costos_diarios` de SU base (WhatsApp Hetnez, migración 054). Acá se lee de ahí con la misma
+// conexión que usa meta-conversion (META_ATTR_SUPABASE_URL / _KEY, clave de servicio de la base del bot).
+// En pesos, como Meta Ads: al leer, la app lo pasa a dólares con el oficial del día.
+const CATEGORIA_WHATSAPP: Record<string, string> = {
+  MARKETING: "Plantillas de marketing",
+  UTILITY: "Plantillas de utilidad",
+  SERVICE: "Respuestas (pasado el cupo gratis)",
+  AUTHENTICATION: "Autenticación",
+  MARKETING_LITE: "Marketing lite",
+};
+
+async function syncWhatsApp(db: SupabaseClient, cfg: Config, hoy: string, rango?: { desde: string; hasta: string }) {
+  const url = (Deno.env.get("META_ATTR_SUPABASE_URL") ?? "").trim();
+  const key = (Deno.env.get("META_ATTR_SUPABASE_KEY") ?? "").trim();
+  if (!url || !key) return null;
+  const bot = createClient(url, key, { auth: { persistSession: false } });
+
+  const desde = rango?.desde ?? (await calcularDesde(db, "whatsapp", cfg, hoy));
+  const hasta = rango?.hasta ?? hoy;
+  const { data, error } = await bot
+    .from("meta_costos_diarios")
+    .select("fecha, pais, categoria, tipo, mensajes, costo, moneda")
+    .gte("fecha", desde)
+    .lte("fecha", hasta)
+    .gt("costo", 0)
+    .limit(5000);
+  if (error) throw new Error(`meta_costos_diarios: ${error.message}`);
+
+  const rows: RegistroInput[] = [];
+  for (const r of data ?? []) {
+    const moneda = String(r.moneda ?? "ARS").toUpperCase();
+    if (moneda !== "ARS" && moneda !== "USD") throw new Error(`moneda no soportada: ${moneda}`);
+    const cat = String(r.categoria ?? "");
+    const pais = String(r.pais ?? "");
+    rows.push({
+      fecha: String(r.fecha),
+      categoria: "automatizaciones",
+      concepto: `${CATEGORIA_WHATSAPP[cat] ?? cat}${pais && pais !== "AR" ? ` (${pais})` : ""}`,
+      external_ref: `${cat}|${pais}`,
+      moneda: moneda as "USD" | "ARS",
+      monto: Number(r.costo) || 0,
+      iva_aplica: true,
+      raw: { mensajes: r.mensajes, tipo: r.tipo },
+    });
+  }
+  const n = await reemplazarRegistrosRango(db, "whatsapp", desde, hasta, rows);
+  return { n, detalle: `${desde} → ${hasta}` };
+}
+
+// ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -329,6 +380,7 @@ Deno.serve(async (req) => {
   await paso("meta_ads", () => syncMeta(db, cfg, hoy));
   await paso("openai", () => syncOpenAI(db, cfg, hoy));
   await paso("anthropic", () => syncAnthropic(db, cfg, hoy));
+  await paso("whatsapp", () => syncWhatsApp(db, cfg, hoy));
 
   return json({ ok: true, ...resultado });
 });
