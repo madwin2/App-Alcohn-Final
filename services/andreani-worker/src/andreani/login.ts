@@ -88,6 +88,19 @@ async function attemptLoginOnce(page: Page, config: WorkerConfig): Promise<boole
   await email.fill('');
   await email.pressSequentially(user, { delay: 20 });
 
+  // Login en dos pasos (dic-2026): primero el mail + "Continuar", después la contraseña.
+  if (!(await pass.isVisible({ timeout: 3000 }).catch(() => false))) {
+    const continuar = page
+      .locator('button#continue')
+      .or(page.getByRole('button', { name: /^continuar$/i }))
+      .first();
+    if (await continuar.isVisible().catch(() => false)) {
+      await continuar.click();
+    } else {
+      await email.press('Enter');
+    }
+  }
+
   await pass.waitFor({ state: 'visible', timeout: timeoutMs });
   await pass.click();
   await pass.fill('');
@@ -95,9 +108,13 @@ async function attemptLoginOnce(page: Page, config: WorkerConfig): Promise<boole
 
   const submit = page
     .locator('button')
-    .filter({ hasText: /^iniciar sesi[oó]n$/i })
+    .filter({ hasText: /^(iniciar sesi[oó]n|ingresar|continuar)$/i })
     .last();
-  await submit.click();
+  if (await submit.isVisible().catch(() => false)) {
+    await submit.click();
+  } else {
+    await pass.press('Enter');
+  }
 
   await Promise.race([
     page.getByText(/todo listo para empezar/i).waitFor({ state: 'visible', timeout: timeoutMs }),

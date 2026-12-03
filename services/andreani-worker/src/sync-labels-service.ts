@@ -268,6 +268,7 @@ export async function runSyncLabelsJob(): Promise<SyncLabelsResult> {
   const candidates = await listAssignedLinkCandidates();
   const usedOrdenIds = new Set<string>();
 
+  setJobDetail('Entrando al portal de Andreani…');
   const { page, context } = await openAuthenticatedPage(config);
   let skipped = 0;
   let skippedNotPendiente = 0;
