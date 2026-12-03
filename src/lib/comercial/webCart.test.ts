@@ -123,3 +123,55 @@ describe('accesorios del carrito web', () => {
     expect(abc.diseno).toBe('Abecedario 10mm');
   });
 });
+
+describe('medida de sellos comprados por tamaño', () => {
+  const linea = {
+    id: 'personalizado-para-cuero-4x3_8-e5ad71d5-Sello mediano · medida según tu logo',
+    qty: 1,
+    price: 105225,
+    title: 'Sello para cuero y PU · 4 × 3,8 cm',
+    process: 'CNC',
+    item_type: 'SELLO',
+    collection: 'Personalizado',
+    designSlug: 'personalizado-para-cuero-4x3_8-e5ad71d5',
+    variantSize: 'Sello mediano · medida según tu logo',
+  };
+
+  it('toma la medida exacta de la muestra cuando llega como objeto', () => {
+    const [sello] = buildSellosFromWebCheckout({
+      ordenId: 'o1',
+      carritoJson: [linea],
+      metodoPago: 'Openpay',
+      mockup: {
+        id: 'm1',
+        medidas_cotizacion_json: {
+          size: 'Mediano · 4 × 3,8 cm',
+          customSize: { width: 40, height: 38 },
+          medidaExacta: '40×38mm',
+        },
+      } as never,
+    });
+    expect(sello.ancho_real).toBe(4);
+    expect(sello.largo_real).toBe(3.8);
+  });
+
+  it('sin muestra, usa la medida del título y no queda vacía', () => {
+    const [sello] = buildSellosFromWebCheckout({
+      ordenId: 'o1',
+      carritoJson: [linea],
+      metodoPago: 'Openpay',
+    });
+    expect(sello.ancho_real).toBe(4);
+    expect(sello.largo_real).toBe(3.8);
+  });
+
+  it('la variante con medida sigue teniendo prioridad', () => {
+    const [sello] = buildSellosFromWebCheckout({
+      ordenId: 'o1',
+      carritoJson: [{ ...linea, variantSize: '35×20mm' }],
+      metodoPago: 'Openpay',
+    });
+    expect(sello.ancho_real).toBe(3.5);
+    expect(sello.largo_real).toBe(2);
+  });
+});

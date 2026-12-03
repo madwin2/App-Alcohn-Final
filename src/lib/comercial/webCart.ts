@@ -173,6 +173,32 @@ export function parseVariantSizeCm(
   return { ancho, largo };
 }
 
+/**
+ * Medida pedida por el cliente según la muestra de la web.
+ * `medidas_cotizacion_json` llega como objeto (`customSize` en mm, `medidaExacta`)
+ * y en pedidos viejos como lista.
+ */
+export function sizeFromMockupMedidas(raw: unknown): { ancho: number; largo: number } | null {
+  const medidas = (Array.isArray(raw) ? raw[0] : raw) as Record<string, unknown> | null | undefined;
+  if (!medidas || typeof medidas !== 'object') return null;
+
+  const custom = medidas.customSize as { width?: unknown; height?: unknown } | undefined;
+  const w = Number(custom?.width);
+  const h = Number(custom?.height);
+  if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+    return { ancho: w / 10, largo: h / 10 };
+  }
+
+  for (const key of ['medidaExacta', 'size', 'variantSize'] as const) {
+    const value = medidas[key];
+    if (typeof value === 'string') {
+      const parsed = parseVariantSizeCm(value);
+      if (parsed) return parsed;
+    }
+  }
+  return null;
+}
+
 function readEnvioCosto(notasWeb: Record<string, unknown> | null | undefined): number {
   if (!notasWeb || typeof notasWeb !== 'object') return 0;
   const envio = notasWeb.envio_costo;
@@ -348,9 +374,7 @@ export function buildSellosFromWebCheckout(params: {
       : resolveWebOrderSenia(params.notasWeb, params.metodoPago, params.carritoJson);
   const senias = allocateSeniaAcrossItems(valores, totalSenia);
   const mockupId = params.mockupSolicitudId ?? params.mockup?.id ?? null;
-  const parsedFromMockup = Array.isArray(params.mockup?.medidas_cotizacion_json)
-    ? (params.mockup!.medidas_cotizacion_json[0] as Record<string, unknown> | undefined)
-    : null;
+  const sizeFromMockup = sizeFromMockupMedidas(params.mockup?.medidas_cotizacion_json);
 
   return expanded.map(({ item, unitPrice }, index) => {
     const itemType = resolveWebItemType(item);
@@ -416,17 +440,11 @@ export function buildSellosFromWebCheckout(params: {
       };
     }
 
+    // Variante con medida > muestra del cliente > título ("… · 4 × 3,8 cm").
     const size =
       parseVariantSizeCm(item.variantSize) ??
-      (parsedFromMockup
-        ? parseVariantSizeCm(
-            typeof parsedFromMockup.size === 'string'
-              ? parsedFromMockup.size
-              : typeof parsedFromMockup.variantSize === 'string'
-                ? parsedFromMockup.variantSize
-                : null,
-          )
-        : null);
+      sizeFromMockup ??
+      parseVariantSizeCm(item.title);
 
     const designName = resolveWebSelloDesignName({
       disenoNombre: params.disenoNombre,

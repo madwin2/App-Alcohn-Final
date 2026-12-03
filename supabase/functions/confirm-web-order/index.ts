@@ -25,6 +25,8 @@ type WebCartItem = {
   process?: string;
   /** La web lo anota en cada línea de `carrito_json` (enrichCartItemsWithItemType). */
   item_type?: string;
+  /** Muestra propia de la línea (varios sellos en un pedido). */
+  mockupSolicitudId?: string;
 };
 
 type SelloInsert = {
@@ -194,6 +196,44 @@ const parseVariantSizeCm = (
   return { ancho, largo };
 };
 
+/**
+ * Medida pedida por el cliente según la muestra de la web.
+ * `medidas_cotizacion_json` llega como objeto (`customSize` en mm, `medidaExacta`)
+ * y en pedidos viejos como lista.
+ */
+const sizeFromMockup = (
+  mockup: Record<string, unknown> | null,
+): { ancho: number; largo: number } | null => {
+  const raw = mockup?.medidas_cotizacion_json;
+  const medidas = (Array.isArray(raw) ? raw[0] : raw) as Record<string, unknown> | null | undefined;
+  if (!medidas || typeof medidas !== "object") return null;
+
+  const custom = medidas.customSize as { width?: unknown; height?: unknown } | undefined;
+  const w = Number(custom?.width);
+  const h = Number(custom?.height);
+  if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+    return { ancho: w / 10, largo: h / 10 };
+  }
+
+  for (const key of ["medidaExacta", "size", "variantSize"] as const) {
+    const value = medidas[key];
+    if (typeof value === "string") {
+      const parsed = parseVariantSizeCm(value);
+      if (parsed) return parsed;
+    }
+  }
+  return null;
+};
+
+/** Medida del sello: variante con medida > muestra del cliente > título ("… · 4 × 3,8 cm"). */
+const resolveWebSelloSize = (
+  item: WebCartItem,
+  mockup: Record<string, unknown> | null,
+): { ancho: number; largo: number } | null =>
+  parseVariantSizeCm(item.variantSize) ??
+  sizeFromMockup(mockup) ??
+  parseVariantSizeCm(item.title);
+
 const mockupDesignName = (mockup: Record<string, unknown> | null): string | null => {
   if (!mockup) return null;
   const nombreMuestra = typeof mockup.nombre_muestra === "string" ? mockup.nombre_muestra.trim() : "";
@@ -328,6 +368,8 @@ const buildSellosFromWebCheckout = (params: {
   metodoPago?: string | null;
   mockup?: Record<string, unknown> | null;
   mockupSolicitudId?: string | null;
+  /** Muestras de cada línea del carrito (`item.mockupSolicitudId`), por id. */
+  mockupsById?: Map<string, Record<string, unknown>>;
   seniaMonto?: number | null;
   disenoNombre?: string | null;
 }): SelloInsert[] => {
@@ -354,10 +396,7 @@ const buildSellosFromWebCheckout = (params: {
       ? params.seniaMonto
       : resolveWebOrderSenia(params.notasWeb, params.metodoPago, params.carritoJson);
   const senias = allocateSeniaAcrossItems(valores, totalSenia);
-  const mockupId = params.mockupSolicitudId ?? (typeof params.mockup?.id === "string" ? params.mockup.id : null);
-  const parsedFromMockup = Array.isArray(params.mockup?.medidas_cotizacion_json)
-    ? (params.mockup!.medidas_cotizacion_json[0] as Record<string, unknown> | undefined)
-    : null;
+  const orderMockupId = params.mockupSolicitudId ?? (typeof params.mockup?.id === "string" ? params.mockup.id : null);
 
   return expanded.map(({ item, unitPrice }, index) => {
     const itemType = resolveWebItemType(item);
@@ -420,22 +459,20 @@ const buildSellosFromWebCheckout = (params: {
       };
     }
 
-    const size =
-      parseVariantSizeCm(item.variantSize) ??
-      (parsedFromMockup
-        ? parseVariantSizeCm(
-          typeof parsedFromMockup.size === "string"
-            ? parsedFromMockup.size
-            : typeof parsedFromMockup.variantSize === "string"
-              ? parsedFromMockup.variantSize
-              : null,
-        )
-        : null);
+    const lineMockupId =
+      typeof item.mockupSolicitudId === "string" && item.mockupSolicitudId.trim()
+        ? item.mockupSolicitudId.trim()
+        : null;
+    const lineMockup =
+      (lineMockupId ? params.mockupsById?.get(lineMockupId) : null) ?? params.mockup ?? null;
+    const mockupId = lineMockupId ?? orderMockupId;
+
+    const size = resolveWebSelloSize(item, lineMockup);
 
     const designName = resolveWebSelloDesignName({
       disenoNombre: params.disenoNombre,
       item,
-      mockup: params.mockup ?? null,
+      mockup: lineMockup,
     });
 
     return {
@@ -447,7 +484,7 @@ const buildSellosFromWebCheckout = (params: {
       senia: senias[index] ?? 0,
       estado_fabricacion: "Sin Hacer",
       estado_venta: "Señado",
-      archivo_base: mockupBaseUrl(params.mockup ?? null),
+      archivo_base: mockupBaseUrl(lineMockup),
       ancho_real: size?.ancho ?? null,
       largo_real: size?.largo ?? null,
       mockup_solicitud_id: mockupId,
@@ -581,6 +618,20 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // Los triggers disparan esta función varias veces casi juntas (orden pagada +
+    // un aviso por cada sello insertado). Sin candado, dos copias borraban e
+    // insertaban a la vez y el pedido quedaba con ítems duplicados.
+    const { data: claimed, error: claimError } = await supabase.rpc("claim_web_order_confirm", {
+      p_orden_id: ordenId,
+    });
+    if (claimError) throw claimError;
+    if (claimed !== true) {
+      return new Response(
+        JSON.stringify({ success: true, skipped: true, reason: "in_progress", orden_id: ordenId }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     let mockup: Record<string, unknown> | null = null;
     const mockupId = orden.mockup_solicitud_id ?? null;
     if (mockupId) {
@@ -608,8 +659,29 @@ Deno.serve(async (req: Request) => {
     const hasExistingSellos = (existingSellos?.length ?? 0) > 0;
     const cartItems = asCartItems(carritoJson);
 
+    // Cada línea puede traer su propia muestra (medida exacta y logo).
+    const mockupsById = new Map<string, Record<string, unknown>>();
+    if (mockup && typeof mockup.id === "string") mockupsById.set(mockup.id, mockup);
+    const lineMockupIds = Array.from(
+      new Set(
+        cartItems
+          .map((i) => (typeof i.mockupSolicitudId === "string" ? i.mockupSolicitudId.trim() : ""))
+          .filter((id) => id && !mockupsById.has(id)),
+      ),
+    );
+    if (lineMockupIds.length > 0) {
+      const { data: lineMockups } = await supabase
+        .from("mockup_solicitudes")
+        .select("*")
+        .in("id", lineMockupIds);
+      for (const m of (lineMockups ?? []) as Record<string, unknown>[]) {
+        if (typeof m.id === "string") mockupsById.set(m.id, m);
+      }
+    }
+
     // La normalización de sellos NO debe bloquear el WhatsApp.
-    // La web externa suele crear sellos por su cuenta; si no hay carrito_json
+    // Esta función es la única que crea los sellos de pedidos web pagados con
+    // link o internacionales (la web ya no los inserta). Si no hay carrito_json
     // usable, igual hay que confirmar el pedido al cliente.
     let sellosNormalized = false;
     let sellosError: string | null = null;
@@ -623,6 +695,7 @@ Deno.serve(async (req: Request) => {
           metodoPago: orden.metodo_pago ?? null,
           mockup,
           mockupSolicitudId: mockupId,
+          mockupsById,
           seniaMonto,
           disenoNombre,
         });
