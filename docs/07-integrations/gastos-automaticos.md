@@ -33,4 +33,4 @@ La tarjeta de Gastos automáticos tiene un selector **Por proveedor / Por destin
 
 Si se crea un proyecto nuevo de OpenAI, ponerle «Francisco», «Web» o «App» en el nombre para que caiga en su destino. Claude no se puede separar por API: todo está en el workspace Default; si algún día la web o la app usan Claude, conviene darles su propio workspace.
 
-OpenAI: del 03/11 al 03/12 cada sincronización chocó con el límite de 30 consultas por minuto de `organization/costs` y no se cargó nada. Desde el 03/12 la paginación tiene tope, corta si se repite una página y espera 2 s entre páginas.
+OpenAI: del 03/11 al 03/12 cada sincronización falló con un 429 «30 request(s) every 1 minute(s)» (`invalid_request_error`). La causa: `organization/costs` responde así a toda consulta que lleve `end_time`; sin él anda. Desde el 03/12 (`gastos-sync` v19) no se manda `end_time`, se deja de paginar al pasar el último día del rango, y noviembre se recargó con `automatizaciones_desde: 2026-11-01`.

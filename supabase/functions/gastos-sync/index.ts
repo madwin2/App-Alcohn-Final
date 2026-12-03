@@ -157,12 +157,28 @@ async function syncOpenAI(db: SupabaseClient, cfg: Config, hoy: string, rango?: 
   do {
     if (paginas > 0) await new Promise((ok) => setTimeout(ok, 2100));
     if (++paginas > 15) throw new Error(`costs: más de 15 páginas para ${desde} → ${hasta}`);
-    const qs = new URLSearchParams({ start_time: String(startTime), end_time: String(endTime), bucket_width: "1d", limit: "31" });
+    // Sin end_time: desde el 03/11 OpenAI responde 429 "30 request(s) every 1 minute(s)" (invalid_request_error)
+    // a cualquier consulta de costos que lo lleve, aunque sea la primera del día; sin él responde bien
+    // (probado el 03/12). El rango se recorta acá: se deja de paginar al pasar `hasta` y
+    // reemplazarRegistrosRango descarta lo que cae afuera.
+    const qs = new URLSearchParams({ start_time: String(startTime), bucket_width: "1d", limit: "30" });
     qs.append("group_by", "project_id");
     if (page) qs.set("page", page);
-    const res = await fetch(`https://api.openai.com/v1/organization/costs?${qs}`, { headers });
-    const j = await res.json();
-    if (!res.ok) throw new Error(`costs (página ${paginas}): ${j?.error?.message ?? res.status}`);
+    let res = await fetch(`https://api.openai.com/v1/organization/costs?${qs}`, { headers });
+    let j = await res.json();
+    // Un 429 real: esperar lo que pide (máx. 20 s) y reintentar una vez.
+    if (res.status === 429) {
+      const espera = Math.min(20, Number(res.headers.get("retry-after")) || 15);
+      await new Promise((ok) => setTimeout(ok, espera * 1000));
+      res = await fetch(`https://api.openai.com/v1/organization/costs?${qs}`, { headers });
+      j = await res.json();
+    }
+    if (!res.ok) {
+      const rl = ["retry-after", "x-ratelimit-limit-requests", "x-ratelimit-remaining-requests", "x-ratelimit-reset-requests", "x-request-id"]
+        .map((h) => `${h}=${res.headers.get(h) ?? "-"}`)
+        .join(" ");
+      throw new Error(`costs (página ${paginas}, HTTP ${res.status}, ${j?.error?.type ?? ""}/${j?.error?.code ?? ""}): ${j?.error?.message ?? ""} [${rl}]`);
+    }
     for (const bucket of j.data ?? []) {
       const fecha = new Date(Number(bucket.start_time) * 1000).toISOString().slice(0, 10);
       for (const r of bucket.results ?? []) {
@@ -178,7 +194,9 @@ async function syncOpenAI(db: SupabaseClient, cfg: Config, hoy: string, rango?: 
         });
       }
     }
-    page = j.has_more && j.next_page && !vistas.has(String(j.next_page)) ? String(j.next_page) : null;
+    const ultimo = Math.max(0, ...(j.data ?? []).map((b: { start_time?: number }) => Number(b.start_time) || 0));
+    const pasoElRango = ultimo >= endTime;
+    page = !pasoElRango && j.has_more && j.next_page && !vistas.has(String(j.next_page)) ? String(j.next_page) : null;
     if (page) vistas.add(page);
   } while (page);
 
