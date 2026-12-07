@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSellosFromWebCheckout, resolveWebItemType, resolveWebSelloTipo } from './webCart';
+import { buildSellosFromWebCheckout, lineMockupIdsFromCart, resolveWebItemType, resolveWebSelloTipo } from './webCart';
 
 describe('resolveWebSelloTipo', () => {
   it('usa el process del carrito web', () => {
@@ -173,5 +173,50 @@ describe('medida de sellos comprados por tamaño', () => {
     });
     expect(sello.ancho_real).toBe(3.5);
     expect(sello.largo_real).toBe(2);
+  });
+});
+
+describe('muestra que viene solo en la línea del carrito', () => {
+  // 07/12/2026 (Walter): la orden llegó sin mockup_solicitud_id y el sello quedó sin logo.
+  const muestra = {
+    id: 'cfb21bd9',
+    nombre_muestra: 'Walter Ariel kremky',
+    archivo_base_url: 'https://x/storage/v1/object/sign/logos-web/cfb21bd9/logo.jpg?token=t',
+    archivo_base_path: 'cfb21bd9/logo.jpg',
+    imagen_optimizada_url: null,
+    imagen_optimizada_path: null,
+    medidas_cotizacion_json: { size: '55x42mm', medidaExacta: '55x42mm' },
+  } as never;
+  const linea = {
+    id: 'personalizado-1796430055206-55x42mm',
+    qty: 1,
+    price: 91500,
+    title: 'Sello personalizado (Carpintería (Madera), 55x42mm)',
+    item_type: 'SELLO',
+    collection: 'Personalizado',
+    designSlug: 'personalizado-1796430055206',
+    variantSize: '55x42mm',
+    mockupSolicitudId: 'cfb21bd9',
+  };
+
+  it('lee el id de la muestra de las líneas', () => {
+    expect(lineMockupIdsFromCart([linea, { ...linea, id: 'otra' }])).toEqual(['cfb21bd9']);
+    expect(lineMockupIdsFromCart([{ ...linea, mockupSolicitudId: undefined }])).toEqual([]);
+  });
+
+  it('el sello lleva el logo y la muestra de su línea aunque la orden no tenga muestra', () => {
+    const [sello] = buildSellosFromWebCheckout({
+      ordenId: 'o1',
+      carritoJson: [linea],
+      metodoPago: 'Transferencia',
+      mockupsById: new Map([['cfb21bd9', muestra]]),
+      seniaMonto: 30000,
+      disenoNombre: 'Walter Kremky',
+    });
+    expect(sello.archivo_base).toContain('logos-web/cfb21bd9/logo.jpg');
+    expect(sello.mockup_solicitud_id).toBe('cfb21bd9');
+    expect(sello.ancho_real).toBe(5.5);
+    expect(sello.largo_real).toBe(4.2);
+    expect(sello.diseno).toBe('Walter Kremky');
   });
 });

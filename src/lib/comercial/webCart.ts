@@ -17,7 +17,17 @@ export type WebCartItem = {
   process?: string;
   /** La web lo anota en cada línea de `carrito_json` (enrichCartItemsWithItemType). */
   item_type?: string;
+  /** Muestra propia de la línea (logo y medida que subió el cliente en el generador). */
+  mockupSolicitudId?: string;
 };
+
+/** Ids de muestra que traen las líneas del carrito (`item.mockupSolicitudId`), sin repetir. */
+export function lineMockupIdsFromCart(raw: unknown): string[] {
+  const ids = asCartItems(raw)
+    .map((i) => (typeof i.mockupSolicitudId === 'string' ? i.mockupSolicitudId.trim() : ''))
+    .filter(Boolean);
+  return Array.from(new Set(ids));
+}
 
 export type WebItemType = NonNullable<SelloInsert['item_type']>;
 
@@ -345,6 +355,11 @@ export function buildSellosFromWebCheckout(params: {
   metodoPago?: string | null;
   mockup?: MockupRow | null;
   mockupSolicitudId?: string | null;
+  /**
+   * Muestras de cada línea del carrito (`item.mockupSolicitudId`), por id.
+   * Misma regla que confirm-web-order: la muestra de la línea manda sobre la del pedido.
+   */
+  mockupsById?: Map<string, MockupRow>;
   /** Monto de seña confirmado manualmente al validar transferencia. */
   seniaMonto?: number | null;
   /** Nombre del diseño en el pedido (p. ej. al confirmar pago en Comercial). */
@@ -373,8 +388,7 @@ export function buildSellosFromWebCheckout(params: {
       ? params.seniaMonto
       : resolveWebOrderSenia(params.notasWeb, params.metodoPago, params.carritoJson);
   const senias = allocateSeniaAcrossItems(valores, totalSenia);
-  const mockupId = params.mockupSolicitudId ?? params.mockup?.id ?? null;
-  const sizeFromMockup = sizeFromMockupMedidas(params.mockup?.medidas_cotizacion_json);
+  const orderMockupId = params.mockupSolicitudId ?? params.mockup?.id ?? null;
 
   return expanded.map(({ item, unitPrice }, index) => {
     const itemType = resolveWebItemType(item);
@@ -440,16 +454,26 @@ export function buildSellosFromWebCheckout(params: {
       };
     }
 
+    // 07/12/2026 (Walter, +54 2267 63-3379): la orden llegó sin
+    // mockup_solicitud_id pero la línea traía su muestra; el sello quedó sin logo.
+    const lineMockupId =
+      typeof item.mockupSolicitudId === 'string' && item.mockupSolicitudId.trim()
+        ? item.mockupSolicitudId.trim()
+        : null;
+    const lineMockup =
+      (lineMockupId ? params.mockupsById?.get(lineMockupId) : null) ?? params.mockup ?? null;
+    const mockupId = lineMockupId ?? orderMockupId;
+
     // Variante con medida > muestra del cliente > título ("… · 4 × 3,8 cm").
     const size =
       parseVariantSizeCm(item.variantSize) ??
-      sizeFromMockup ??
+      sizeFromMockupMedidas(lineMockup?.medidas_cotizacion_json) ??
       parseVariantSizeCm(item.title);
 
     const designName = resolveWebSelloDesignName({
       disenoNombre: params.disenoNombre,
       item,
-      mockup: params.mockup ?? null,
+      mockup: lineMockup,
     });
 
     return {
@@ -461,7 +485,7 @@ export function buildSellosFromWebCheckout(params: {
       senia: senias[index] ?? 0,
       estado_fabricacion: 'Sin Hacer',
       estado_venta: 'Señado',
-      archivo_base: mockupBaseUrl(params.mockup ?? null),
+      archivo_base: mockupBaseUrl(lineMockup),
       ancho_real: size?.ancho ?? null,
       largo_real: size?.largo ?? null,
       mockup_solicitud_id: mockupId,

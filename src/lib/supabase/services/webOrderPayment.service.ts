@@ -1,4 +1,4 @@
-import { buildSellosFromWebCheckout } from '@/lib/comercial/webCart';
+import { buildSellosFromWebCheckout, lineMockupIdsFromCart } from '@/lib/comercial/webCart';
 import { supabase } from '../client';
 import type { Database } from '../types';
 import { getOrderById } from './orders.service';
@@ -60,17 +60,23 @@ export async function confirmWebOrderPayment(
     if (deleteError) throw new Error(deleteError.message);
   }
 
-  let mockup: MockupRow | null = null;
-  const mockupId = orden.mockup_solicitud_id ?? null;
-  if (mockupId) {
+  // La muestra puede venir en el pedido o solo en la línea del carrito
+  // (`item.mockupSolicitudId`): si la sesión del generador se perdió, la web
+  // crea la orden sin mockup_solicitud_id y el sello quedaba sin logo.
+  const lineMockupIds = lineMockupIdsFromCart(orden.carrito_json);
+  const mockupId = orden.mockup_solicitud_id ?? (lineMockupIds.length === 1 ? lineMockupIds[0] : null);
+  const idsABuscar = Array.from(new Set([mockupId, ...lineMockupIds].filter((id): id is string => Boolean(id))));
+
+  const mockupsById = new Map<string, MockupRow>();
+  if (idsABuscar.length > 0) {
     const { data, error } = await supabase
       .from('mockup_solicitudes')
       .select('*')
-      .eq('id', mockupId)
-      .maybeSingle();
+      .in('id', idsABuscar);
     if (error) throw new Error(error.message);
-    mockup = (data as MockupRow | null) ?? null;
+    for (const m of (data ?? []) as MockupRow[]) mockupsById.set(m.id, m);
   }
+  const mockup: MockupRow | null = mockupId ? mockupsById.get(mockupId) ?? null : null;
 
   const carritoJson =
     orden.carrito_json ??
@@ -83,7 +89,8 @@ export async function confirmWebOrderPayment(
     notasWeb: (orden.notas_web as Record<string, unknown> | null) ?? null,
     metodoPago: orden.metodo_pago ?? null,
     mockup,
-    mockupSolicitudId: mockupId,
+    mockupSolicitudId: mockup ? mockupId : null,
+    mockupsById,
     seniaMonto,
     disenoNombre,
   });
@@ -100,6 +107,7 @@ export async function confirmWebOrderPayment(
     estado_orden: 'Señado',
     pago_confirmado_at: now,
     estado_envio: orden.estado_envio ?? 'Sin envio',
+    ...(!orden.mockup_solicitud_id && mockup ? { mockup_solicitud_id: mockup.id } : {}),
     notas_web: {
       ...notasWeb,
       ...(skipWebhook ? { skip_pedido_registrado: true } : {}),
