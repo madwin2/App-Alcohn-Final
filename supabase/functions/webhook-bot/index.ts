@@ -442,6 +442,10 @@ Deno.serve(async (req: Request) => {
           tipo_envio,
           empresa_envio,
           tipo_pedido,
+          origen,
+          envio_pagado,
+          direccion_id,
+          notas_web,
           clientes (
             nombre,
             apellido,
@@ -564,6 +568,19 @@ Deno.serve(async (req: Request) => {
             ? Math.max(0, toNumber(restanteOrdenRaw))
             : saldoSoloProductos;
 
+        // Pedido web pagado con link (Openpay): el envío ya se cobró en la web
+        // (`ordenes.envio_pagado`, ver migration_envio_pagado_web.sql) y los
+        // datos de envío se cargaron en el checkout. Si además no queda saldo,
+        // está TODO pago: nada de montos ni de pedir datos en los mensajes.
+        const envioPagado = (orden as any).envio_pagado === true;
+        const pedidoPagoCompleto = envioPagado && saldoTotalOrdenPreferido <= 0 &&
+          saldoProductosParaEnvio <= 0;
+        const tieneDatosEnvio = Boolean((orden as any).direccion_id);
+        const envioCobradoWeb = Math.max(
+          0,
+          toNumber(((orden as any).notas_web as Record<string, unknown> | null)?.envio_costo),
+        );
+
         // Identificar item actual (si llega desde la automatización)
         const currentItemId =
           body?.datos?.item_id ||
@@ -605,6 +622,17 @@ Deno.serve(async (req: Request) => {
           saldo_total: saldoSoloProductos,
           item_actual: itemActual, // útil para plantillas del bot
           sellos_sin_foto_restantes: itemsSinFoto,
+          envio_pagado: envioPagado,
+          pedido_pago_completo: pedidoPagoCompleto,
+          tiene_datos_envio: tieneDatosEnvio,
+          origen_pedido: (orden as any).origen || null,
+          ...(envioPagado
+            ? {
+              // Lo que pagó en la web: productos + envío.
+              costo_envio_pagado: envioCobradoWeb,
+              total_pagado: seniaTotalOrden + envioCobradoWeb,
+            }
+            : {}),
           ...camposTipoEnvio,
           ...(empresaEnvioOrden !== null &&
               empresaEnvioOrden !== undefined &&
@@ -751,7 +779,23 @@ Deno.serve(async (req: Request) => {
           body.datos.valor_item = valorTotalOrden;
           body.datos.senia_item = seniaTotalOrden;
 
-          if (esAndreani) {
+          if (pedidoPagoCompleto) {
+            // Todo pago (sello + envío) y con datos de envío: solo avisar que
+            // está listo y que lo despachamos. Sin montos ni link de Andreani.
+            body.datos.tipo_mensaje_restante = "todo_pago";
+            body.datos.pedir_empresa_envio = false;
+            body.datos.restante_a_pagar = 0;
+            body.datos.restante_sello = 0;
+            body.datos.saldo_item = 0;
+            body.datos.saldo_total = 0;
+            delete body.datos.restante_opcion_sucursal;
+            delete body.datos.restante_opcion_domicilio;
+            delete body.datos.envio_gratis;
+            delete body.datos.costo_envio_sucursal;
+            delete body.datos.costo_envio_domicilio;
+            delete body.datos.costo_envio;
+            delete body.datos.link_andreani;
+          } else if (esAndreani) {
             const restanteProducto = saldoProductosParaEnvio;
             body.datos.tipo_mensaje_restante = "restante_producto";
             body.datos.restante_a_pagar = restanteProducto;

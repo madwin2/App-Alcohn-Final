@@ -193,6 +193,8 @@ export interface Order {
   internationalAddress?: Record<string, string> | null;
   /** Datos de envío que cargó Francisco (bot) tras confirmarlos con el cliente: falta que el equipo los confirme. */
   shippingLoadedByBot?: boolean;
+  /** El envío ya está pagado (`ordenes.envio_pagado`, p. ej. pago web con Openpay): no se suma al restante. */
+  shippingPaid?: boolean;
 }
 
 export type LabelState = 'pendiente' | 'generando' | 'generada' | 'pagando' | 'pagada' | 'error';

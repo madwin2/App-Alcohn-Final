@@ -14,14 +14,19 @@ export function CellRestante({ order }: CellRestanteProps) {
   const hasMultipleItems = order.items.length > 1;
 
   // Obtener el costo de envío cuando cambia la empresa o tipo de servicio
+  // Envío ya pagado (pedido web con Openpay): no se debe, no se suma.
   useEffect(() => {
+    if (order.shippingPaid) {
+      setShippingCost(0);
+      return;
+    }
     const fetchShippingCost = async () => {
       const cost = await getShippingCost(order.shipping?.carrier, order.shipping?.service);
       setShippingCost(cost);
     };
-    
+
     fetchShippingCost();
-  }, [order.shipping?.carrier, order.shipping?.service]);
+  }, [order.shipping?.carrier, order.shipping?.service, order.shippingPaid]);
 
   // Calcular el restante base (sin envío) para comparar con el valor de la BD
   const baseRestante = useMemo(() => {
