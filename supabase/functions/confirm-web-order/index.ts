@@ -27,7 +27,13 @@ type WebCartItem = {
   item_type?: string;
   /** Muestra propia de la línea (varios sellos en un pedido). */
   mockupSolicitudId?: string;
+  /** 'subido' si el cliente subió logo en la web. */
+  logoStatus?: string;
 };
+
+/** Misma nota que la app (src/lib/comercial/webCart.ts). */
+const NOTA_SELLO_SIN_LOGO =
+  "Sin logo: el cliente subió uno en la web pero no se encontró su muestra. Revisar en Mockups antes de vectorizar.";
 
 type SelloInsert = {
   orden_id: string;
@@ -463,9 +469,15 @@ const buildSellosFromWebCheckout = (params: {
       typeof item.mockupSolicitudId === "string" && item.mockupSolicitudId.trim()
         ? item.mockupSolicitudId.trim()
         : null;
-    const lineMockup =
-      (lineMockupId ? params.mockupsById?.get(lineMockupId) : null) ?? params.mockup ?? null;
-    const mockupId = lineMockupId ?? orderMockupId;
+    // Si la línea nombra su muestra, se usa SOLO esa (nunca el logo de otra
+    // muestra del pedido). Si no se encuentra, sin logo y con nota.
+    const lineMockup = lineMockupId
+      ? params.mockupsById?.get(lineMockupId) ??
+        (params.mockup?.id === lineMockupId ? params.mockup : null)
+      : params.mockup ?? null;
+    const mockupId = lineMockupId ? (lineMockup ? lineMockupId : null) : orderMockupId;
+    const archivoBase = mockupBaseUrl(lineMockup);
+    const faltaLogo = !archivoBase && String(item.logoStatus ?? "").toLowerCase() === "subido";
 
     const size = resolveWebSelloSize(item, lineMockup);
 
@@ -484,12 +496,12 @@ const buildSellosFromWebCheckout = (params: {
       senia: senias[index] ?? 0,
       estado_fabricacion: "Sin Hacer",
       estado_venta: "Señado",
-      archivo_base: mockupBaseUrl(lineMockup),
+      archivo_base: archivoBase,
       ancho_real: size?.ancho ?? null,
       largo_real: size?.largo ?? null,
       mockup_solicitud_id: mockupId,
       item_config: baseConfig,
-      nota: null,
+      nota: faltaLogo ? NOTA_SELLO_SIN_LOGO : null,
     };
   });
 };

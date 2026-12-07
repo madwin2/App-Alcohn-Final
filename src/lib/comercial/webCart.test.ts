@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSellosFromWebCheckout, lineMockupIdsFromCart, resolveWebItemType, resolveWebSelloTipo } from './webCart';
+import { buildSellosFromWebCheckout, lineMockupIdsFromCart, NOTA_SELLO_SIN_LOGO, resolveWebItemType, resolveWebSelloTipo } from './webCart';
 
 describe('resolveWebSelloTipo', () => {
   it('usa el process del carrito web', () => {
@@ -218,5 +218,44 @@ describe('muestra que viene solo en la línea del carrito', () => {
     expect(sello.ancho_real).toBe(5.5);
     expect(sello.largo_real).toBe(4.2);
     expect(sello.diseno).toBe('Walter Kremky');
+    expect(sello.nota).toBeNull();
+  });
+
+  it('si la muestra de la línea no aparece, NO usa el logo de otra muestra: queda sin logo y con nota', () => {
+    const otra = { id: 'otra-muestra', archivo_base_url: 'https://x/logos-web/otra/logo.jpg' } as never;
+    const [sello] = buildSellosFromWebCheckout({
+      ordenId: 'o1',
+      carritoJson: [{ ...linea, logoStatus: 'subido' }],
+      metodoPago: 'Transferencia',
+      mockup: otra,
+      mockupSolicitudId: 'otra-muestra',
+      mockupsById: new Map([['otra-muestra', otra]]),
+    });
+    expect(sello.archivo_base).toBeNull();
+    expect(sello.mockup_solicitud_id).toBeNull();
+    expect(sello.nota).toBe(NOTA_SELLO_SIN_LOGO);
+    expect(sello.ancho_real).toBe(5.5);
+  });
+
+  it('logo pendiente (lo manda después): sin logo y sin nota de error', () => {
+    const [sello] = buildSellosFromWebCheckout({
+      ordenId: 'o1',
+      carritoJson: [{ ...linea, mockupSolicitudId: undefined, logoStatus: 'pendiente' }],
+      metodoPago: 'Transferencia',
+    });
+    expect(sello.archivo_base).toBeNull();
+    expect(sello.nota).toBeNull();
+  });
+
+  it('dos sellos con muestras distintas: cada uno con su logo', () => {
+    const b = { id: 'b', archivo_base_url: 'https://x/logos-web/b/logo.jpg' } as never;
+    const sellos = buildSellosFromWebCheckout({
+      ordenId: 'o1',
+      carritoJson: [linea, { ...linea, id: 'l2', mockupSolicitudId: 'b' }],
+      metodoPago: 'Transferencia',
+      mockupsById: new Map([['cfb21bd9', muestra], ['b', b]]),
+    });
+    expect(sellos.map((s) => s.mockup_solicitud_id)).toEqual(['cfb21bd9', 'b']);
+    expect(sellos[1].archivo_base).toContain('logos-web/b/logo.jpg');
   });
 });

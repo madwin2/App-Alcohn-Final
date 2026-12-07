@@ -19,7 +19,13 @@ export type WebCartItem = {
   item_type?: string;
   /** Muestra propia de la línea (logo y medida que subió el cliente en el generador). */
   mockupSolicitudId?: string;
+  /** 'subido' si el cliente subió logo en la web; 'pendiente' si lo manda después. */
+  logoStatus?: string;
 };
+
+/** Nota en el sello cuando la web dice que hay logo pero no se pudo cargar. */
+export const NOTA_SELLO_SIN_LOGO =
+  'Sin logo: el cliente subió uno en la web pero no se encontró su muestra. Revisar en Mockups antes de vectorizar.';
 
 /** Ids de muestra que traen las líneas del carrito (`item.mockupSolicitudId`), sin repetir. */
 export function lineMockupIdsFromCart(raw: unknown): string[] {
@@ -460,9 +466,14 @@ export function buildSellosFromWebCheckout(params: {
       typeof item.mockupSolicitudId === 'string' && item.mockupSolicitudId.trim()
         ? item.mockupSolicitudId.trim()
         : null;
-    const lineMockup =
-      (lineMockupId ? params.mockupsById?.get(lineMockupId) : null) ?? params.mockup ?? null;
-    const mockupId = lineMockupId ?? orderMockupId;
+    // Si la línea nombra su muestra, se usa SOLO esa: nunca el logo de otra
+    // muestra del pedido. Si no se encuentra, el sello queda sin logo y con nota.
+    const lineMockup = lineMockupId
+      ? params.mockupsById?.get(lineMockupId) ?? (params.mockup?.id === lineMockupId ? params.mockup : null)
+      : params.mockup ?? null;
+    const mockupId = lineMockupId ? (lineMockup ? lineMockupId : null) : orderMockupId;
+    const archivoBase = mockupBaseUrl(lineMockup);
+    const faltaLogo = !archivoBase && String(item.logoStatus ?? '').toLowerCase() === 'subido';
 
     // Variante con medida > muestra del cliente > título ("… · 4 × 3,8 cm").
     const size =
@@ -485,12 +496,12 @@ export function buildSellosFromWebCheckout(params: {
       senia: senias[index] ?? 0,
       estado_fabricacion: 'Sin Hacer',
       estado_venta: 'Señado',
-      archivo_base: mockupBaseUrl(lineMockup),
+      archivo_base: archivoBase,
       ancho_real: size?.ancho ?? null,
       largo_real: size?.largo ?? null,
       mockup_solicitud_id: mockupId,
       item_config: baseConfig,
-      nota: null,
+      nota: faltaLogo ? NOTA_SELLO_SIN_LOGO : null,
     };
   });
 }
