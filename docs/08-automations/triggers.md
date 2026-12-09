@@ -41,6 +41,7 @@
 | `trigger_envio_despachado` | AFTER UPD | → `Despachado` con seguimiento → WhatsApp `pedido_enviado` |
 | `trigger_consume_stock_on_envio` | AFTER UPD | → `Seguimiento Enviado` → `consume_stock_for_order` (idempotente) |
 | `trigger_confirm_web_order_on_insert` / `_on_pago_confirmado` | AFTER INS / UPD | Web + `pagado` → edge `confirm-web-order` |
+| `trigger_ordenes_vincular_muestra_web` | BEFORE INS | Pedido no web tipo Venta → busca la muestra web de los 30 días previos (cliente, teléfono o mail) y completa `muestra_web_id`. Nunca bloquea el insert. [ADR-030](../13-decisions/ADR-030-venta-whatsapp-con-muestra-web.md) |
 | `trigger_meta_conversion_on_orden_insert` / `_on_pago_confirmado` | AFTER INS / UPD | → edge `meta-conversion` |
 
 ## `programa`

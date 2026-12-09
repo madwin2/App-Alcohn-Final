@@ -41,4 +41,6 @@ Decisiones de producto/arquitectura **reconstruidas** a partir de los planes en 
 
 [ADR-029 · Revisión de links Andreani](ADR-029-revision-de-links-andreani.md): el worker abre los links de los clientes y guarda nombre y **seguimiento**; las etiquetas se emparejan por seguimiento antes que por nombre.
 
+[ADR-030 · Venta por WhatsApp con muestra web](ADR-030-venta-whatsapp-con-muestra-web.md): el pedido queda vinculado a la muestra web (`ordenes.muestra_web_id`) y el Purchase a Ventas WhatsApp lleva el clic del anuncio (`fbc`) de esa muestra si es de los 7 días previos.
+
 1. Contexto (qué problema), 2. Decisión, 3. Alternativas descartadas, 4. Consecuencias (qué módulos cambian), 5. Fuente (issue, plan, conversación), 6. Fecha. Actualizar módulos, reglas y estados afectados.

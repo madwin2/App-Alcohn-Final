@@ -12,6 +12,8 @@
 >
 > **v27 (2026-11-11): también GA4.** Transferencias web de Argentina (`origen=Web`, `metodo_pago=Transferencia`, sin `notas_web.international`) → además `purchase` a GA4 por Measurement Protocol (`GA4_MEASUREMENT_ID` default `G-6KPY518GPC`, `GA4_API_SECRET` obligatorio; sin secret se saltea con `reason: missing_ga4_api_secret`). Usa `notas_web.ga_client_id` / `ga_session_id` que guarda la web al crear la orden (cookies `_ga` / `_ga_6KPY518GPC`); si faltan, `client_id` derivado del id de orden (venta sin canal). Tarjeta e internacionales no: ya las manda el navegador. En GTM, la etiqueta `GA4 - purchase` tiene excepción en `/checkout/transferencia` para no contarlas dos veces. En modo prueba usa `/debug/mp/collect`. Resultado en `_debug.ga4`.
 >
+> **v30 (2026-12-09): venta por WhatsApp con muestra web.** Si el pedido no web tiene `ordenes.muestra_web_id` (lo completa el trigger `trigger_ordenes_vincular_muestra_web`) y esa muestra es de los 7 días previos a la compra, el Purchase `physical_store` a Ventas WhatsApp suma `fbc` y `fbp` de `mockup_solicitudes.metadata_web`. Mismo dataset y `event_id`; sin IP ni navegador. La lectura es aparte y tolerante a errores (si falla, se manda la venta igual). Detalle en `_debug.muestra_web`. Ver [ADR-030](../13-decisions/ADR-030-venta-whatsapp-con-muestra-web.md).
+>
 > Las filas de abajo describen v15; donde dice "Siempre Purchase a `META_PIXEL_ID`" ahora aplica solo a órdenes no web.
 
 | | |

@@ -14,6 +14,7 @@
 | Auditoría de envío | `envio_datos_cargado_por`, `envio_datos_cargado_at`, `envio_datos_editado` | |
 | Etiqueta MiCorreo | `micorreo_subiendo_at/por`, `etiqueta_estado` (`pendiente`, `generando`, `generada`, `pagando`, `pagada`, `error`), `etiqueta_error_codigo/mensaje`, `etiqueta_generada_at`, `etiqueta_pagada_at`, `etiqueta_actualizada_at`, `error_etiqueta_mensaje` | |
 | Web | `origen` (`Web`, `App` [nunca se escribe `App`]), `metodo_pago`, `estado_pago_web`, `web_checkout_ref`, `openpay_order_id`, `pago_error_*`, `ultimo_intento_pago_at`, `pago_confirmado_at`, `comprobante_*`, `notas_web`, `carrito_json`, `mockup_solicitud_id` | |
+| Atribución (solo pedidos no web) | `muestra_web_id`, `muestra_web_vinculo` (`cliente`/`telefono`/`email`), `muestra_web_vinculada_at` | Las completa el trigger `trigger_ordenes_vincular_muestra_web` al insertar: muestra web de los 30 días previos, la más reciente. Solo para medir y para mandar el clic del anuncio a Meta; **no** define el logo (eso es `mockup_solicitud_id`). Ver [ADR-030](../../13-decisions/ADR-030-venta-whatsapp-con-muestra-web.md). |
 
 ## Ciclo de vida
 

@@ -12,4 +12,4 @@
 | Web / comercial | `checkout_iniciado_at`, `checkout_completado_at`, `carrito_json`, `metadata_web` (incluye `contacto_comercial_eligible_at`, `_enviado_at`, `_omitido_at`, `_omitido_motivo`, `_tipo`) |
 
 **Triggers**: `trg_schedule_contacto_comercial_mockup` (programa el contacto a los 10 min para web), `updated_at`.
-**Relaciones**: `sellos.mockup_solicitud_id`, `ordenes.mockup_solicitud_id`.
+**Relaciones**: `sellos.mockup_solicitud_id`, `ordenes.mockup_solicitud_id`, `ordenes.muestra_web_id` (solo atribución de ventas por WhatsApp).

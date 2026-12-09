@@ -252,6 +252,52 @@ const metaWebIdsFromNotas = (
   return out;
 };
 
+/**
+ * Ventas por WhatsApp/app que vienen de una muestra web (ordenes.muestra_web_id):
+ * se suma al evento `physical_store` el clic del anuncio (fbc) y el navegador (fbp)
+ * que la web guardó en la muestra, solo si la muestra es de los 7 días previos a la
+ * compra (misma ventana que la atribución por clic de Meta). Meta recomienda mandar
+ * fbc en todos los eventos de la CAPI. No cambia de dataset (sigue en Ventas
+ * WhatsApp) ni manda la venta dos veces: es la opción 3 del análisis de atribución
+ * (Alcohn Web, reportes/Atribucion_ventas_escenarios_2026-12.md).
+ */
+const MUESTRA_WEB_MAX_DIAS = 7;
+
+type MuestraWebInfo = {
+  id: string;
+  vinculo: string | null;
+  dias_antes_de_la_compra: number | null;
+  dentro_de_ventana: boolean;
+  fbc_enviado: boolean;
+  fbp_enviado: boolean;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  utm_content: string | null;
+  error?: string;
+};
+
+const muestraWebClickIds = (
+  metadata: Record<string, unknown> | null,
+  muestraCreatedAt: string | null,
+  purchaseAt: string | null,
+): { ids: Record<string, string>; dias: number | null; dentro: boolean } => {
+  const muestraMs = muestraCreatedAt ? new Date(muestraCreatedAt).getTime() : NaN;
+  const compraMs = purchaseAt ? new Date(purchaseAt).getTime() : NaN;
+  if (!Number.isFinite(muestraMs) || !Number.isFinite(compraMs)) {
+    return { ids: {}, dias: null, dentro: false };
+  }
+  const dias = (compraMs - muestraMs) / 86_400_000;
+  const dentro = dias >= -1 / 24 && dias <= MUESTRA_WEB_MAX_DIAS;
+  if (!dentro) return { ids: {}, dias, dentro };
+  // Solo fbc y fbp: la IP y el navegador son del momento de la muestra, no de la compra.
+  const all = metaWebIdsFromNotas(metadata);
+  const ids: Record<string, string> = {};
+  if (all.fbc) ids.fbc = all.fbc;
+  if (all.fbp) ids.fbp = all.fbp;
+  return { ids, dias, dentro };
+};
+
 type OrdenRow = {
   id: string;
   cliente_id: string | null;
@@ -607,6 +653,69 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // Muestra web vinculada (solo pedidos no web). Consulta aparte y tolerante a
+    // errores: si la columna todavía no existe o falla, se manda la venta igual.
+    let muestraWeb: MuestraWebInfo | null = null;
+    let muestraIds: Record<string, string> = {};
+    if (!esWeb) {
+      try {
+        const { data: vinc, error: vincError } = await supabase
+          .from("ordenes")
+          .select("muestra_web_id, muestra_web_vinculo")
+          .eq("id", ordenId)
+          .maybeSingle();
+        if (vincError) throw new Error(vincError.message);
+        const v = vinc as
+          | { muestra_web_id?: string | null; muestra_web_vinculo?: string | null }
+          | null;
+        const muestraId = v?.muestra_web_id ?? null;
+        if (muestraId) {
+          const { data: ms, error: msError } = await supabase
+            .from("mockup_solicitudes")
+            .select("id, created_at, metadata_web")
+            .eq("id", muestraId)
+            .maybeSingle();
+          if (msError) throw new Error(msError.message);
+          const m = ms as
+            | { created_at?: string | null; metadata_web?: Record<string, unknown> | null }
+            | null;
+          const meta = m?.metadata_web ?? null;
+          const r = muestraWebClickIds(meta, m?.created_at ?? null, purchaseAt);
+          muestraIds = r.ids;
+          const s = (k: string) =>
+            meta && typeof meta[k] === "string" ? String(meta[k]) : null;
+          muestraWeb = {
+            id: muestraId,
+            vinculo: v?.muestra_web_vinculo ?? null,
+            dias_antes_de_la_compra: r.dias === null ? null : Math.round(r.dias * 10) / 10,
+            dentro_de_ventana: r.dentro,
+            fbc_enviado: Boolean(r.ids.fbc),
+            fbp_enviado: Boolean(r.ids.fbp),
+            utm_source: s("utm_source"),
+            utm_medium: s("utm_medium"),
+            utm_campaign: s("utm_campaign"),
+            utm_content: s("utm_content"),
+          };
+        }
+      } catch (e) {
+        console.error("meta-conversion: muestra web no disponible", e);
+        muestraIds = {};
+        muestraWeb = {
+          id: "",
+          vinculo: null,
+          dias_antes_de_la_compra: null,
+          dentro_de_ventana: false,
+          fbc_enviado: false,
+          fbp_enviado: false,
+          utm_source: null,
+          utm_medium: null,
+          utm_campaign: null,
+          utm_content: null,
+          error: e instanceof Error ? e.message : String(e),
+        };
+      }
+    }
+
     const attrLookup = await lookupWhatsappAdReferral(
       cliente?.telefono,
       metaEnv.attrSupabaseUrl,
@@ -630,7 +739,7 @@ Deno.serve(async (req: Request) => {
       ...(row.cliente_id
         ? { external_id: [await sha256Hex(String(row.cliente_id))] }
         : {}),
-      ...(esWeb ? metaWebIdsFromNotas(row.notas_web) : {}),
+      ...(esWeb ? metaWebIdsFromNotas(row.notas_web) : muestraIds),
     };
 
     const offlineActionSource = esWeb ? "website" : "physical_store";
@@ -661,6 +770,29 @@ Deno.serve(async (req: Request) => {
       primaryDestination,
       offlinePayload,
     );
+    // Red de seguridad v30: si Meta rechaza el evento con el clic de la muestra,
+    // se reenvía igual que hasta v29 (sin fbc/fbp) para no perder la venta.
+    if (!offlineResult.ok && !esWeb && Object.keys(muestraIds).length > 0) {
+      console.error(
+        "meta-conversion: Meta rechazó el Purchase con fbc de la muestra; reenvío sin fbc",
+        offlineResult.status,
+      );
+      if (muestraWeb) {
+        muestraWeb = {
+          ...muestraWeb,
+          fbc_enviado: false,
+          fbp_enviado: false,
+          error: `rechazado_con_fbc:${offlineResult.status}:${
+            JSON.stringify(offlineResult.json).slice(0, 300)
+          }`,
+        };
+      }
+      const userDataSinMuestra = { ...(offlinePayload.user_data as Record<string, unknown>) };
+      delete userDataSinMuestra.fbc;
+      delete userDataSinMuestra.fbp;
+      offlinePayload.user_data = userDataSinMuestra;
+      offlineResult = await postMetaPurchase(metaEnv, primaryDestination, offlinePayload);
+    }
     let webFallback: { from: string; status: number; response: unknown } | null =
       null;
     if (!offlineResult.ok && primaryDestination !== metaEnv.pixelId) {
@@ -773,6 +905,7 @@ Deno.serve(async (req: Request) => {
           : null,
         test_event_code: metaEnv.testEventCode || null,
         ga4: ga4Result,
+        muestra_web: muestraWeb,
         action_source: offlineActionSource,
         wa_attribution: {
           status: attrLookup.status,
