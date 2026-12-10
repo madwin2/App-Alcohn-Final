@@ -15,7 +15,7 @@ Términos propios encontrados en el código. **Definición incompleta** = el có
 | **Soldador (adaptado)** | Soldador eléctrico 100 W/200 W que se vende para calentar el sello. "Adaptado" = modificado en el taller. | Stock `SOLDADOR_ADAPTADO_*`. | "Adaptar": **incompleta** (Q-STK-002). |
 | **Mango de golpe / Base remachadora** | Accesorios vendidos. | `item_type`. | — |
 | **Seña** | Pago parcial inicial. | `senia`, `senia_total`. | Cómo se cobra: Q-VEN-001. |
-| **Restante** | Lo que falta pagar: valor − seña (+ costo de envío a nivel orden). | Triggers. | — |
+| **Restante** | Lo que falta pagar: valor − seña (+ costo de envío a nivel orden, salvo Andreani: se paga en el link). | Triggers. | — |
 | **Señado** | Estado de venta: solo pagó la seña. | — | — |
 | **Foto / Foto enviada** | Estado de venta: se envió la foto del sello terminado y se espera el pago. | Se entra al subir `foto_sello`. | — |
 | **Transferido** | Estado de venta: pagó el total. | Habilita el envío. | Alcance exacto: Q-VEN-003. |

@@ -67,7 +67,7 @@ Cada **fila** es un pedido. Si el pedido tiene varios ítems, tocá la celda **D
 | **Empresa** | Transportista y modalidad (Andreani, Correo Argentino, Vía Cargo, DHL, Retiro en Persona) | Cambiarla. Con Andreani muestra el link asignado (clic para copiarlo; al pasar el mouse dice si el cliente ya lo completó y a nombre de quién); con DHL, un botón para copiar la dirección |
 | **Seña** | Lo que pagó de seña | Editar (en modo edición) |
 | **Valor** | Precio total | Editar (en modo edición) |
-| **Restante** | Lo que falta pagar, **incluido el envío** si corresponde. "(envío pendiente)" = todavía no se sabe el costo del envío | — |
+| **Restante** | Lo que falta pagar, **incluido el envío** si corresponde (en **Andreani no**: el envío lo paga el cliente en el link de Andreani). "(envío pendiente)" = todavía no se sabe el costo del envío | — |
 | **Prioridad** | 🔥 si es prioritario | Clic: prender o apagar |
 | **Fabricación** | Estado de fabricación | Cambiarlo |
 | **Venta** | Estado de venta | Cambiarlo (solo si está **Hecho**) |

@@ -42,7 +42,7 @@ Orden, ítem/sello, cliente, seña, restante, estados de fabricación/venta/env�
 | **Cambiar fabricación** | — | `estado_fabricacion`; `Rehacer` abre [RehacerDialog](rehacer.md). A `Rehacer` → prioritario. | Notificaciones p1 (si cambian tipo/archivo/vector/medida en un sello en curso), p3 (prioridad), v3 (Hecho). |
 | **Cambiar venta** | **Solo UI**: habilitado si el ítem está `Hecho`. | `sellos.estado_venta`; si todos los ítems quedan con el mismo valor, también `ordenes.estado_orden`. | — |
 | **Cambiar estado de envío** | **Solo UI**: habilitado si la venta está `Transferido`. | `ordenes.estado_envio` (a nivel orden). | `Despachado` + seguimiento → WhatsApp `pedido_enviado` → `Seguimiento Enviado` (trigger + cron). Al pasar a `Seguimiento Enviado` → descuento de stock (DB + TS). |
-| **Cambiar empresa/servicio de envío** | — | `empresa_envio`, `tipo_envio`. Salir de Andreani libera el link del pool. | Trigger recalcula `restante` con el costo de envío. |
+| **Cambiar empresa/servicio de envío** | — | `empresa_envio`, `tipo_envio`. Salir de Andreani libera el link del pool. | Trigger recalcula `restante` con el costo de envío (Andreani no suma: se paga en el link). |
 | **Prioridad** | — | `sellos.es_prioritario`. | Notificación p3. |
 | **Subir base / vector** | Vector no SVG → confirmación. | `archivo_base` (limpia vector y error si se reemplaza) / `archivo_vector_preview` + `estado_vectorizacion`. | Medida de fabricación (ver [vectorización](../vectorizacion/medida-de-fabricacion.md)). |
 | **Subir foto** | — | `foto_sello`; si venta `Señado`/nula → `'Foto'`. | **Trigger** `trigger_foto_sello_subida` → WhatsApp `pedido_listo` con foto y restante. Ver [fotos-y-seguimientos.md](fotos-y-seguimientos.md). |
@@ -55,7 +55,7 @@ Orden, ítem/sello, cliente, seña, restante, estados de fabricación/venta/env�
 
 ## Reglas de negocio
 
-Ver [04-business-rules/pedidos-y-venta.md](../../04-business-rules/pedidos-y-venta.md). Claves: BR-PED-001 (orden nace Señado), BR-PED-003 (estado de venta de la orden = el de sus ítems si coinciden), BR-VEN-001 (foto → Foto), BR-VEN-004 (restante = valor − seña + costo de envío), BR-PED-006 (medidas siempre largo × corto).
+Ver [04-business-rules/pedidos-y-venta.md](../../04-business-rules/pedidos-y-venta.md). Claves: BR-PED-001 (orden nace Señado), BR-PED-003 (estado de venta de la orden = el de sus ítems si coinciden), BR-VEN-001 (foto → Foto), BR-VEN-004 (restante = valor − seña + costo de envío; Andreani sin envío), BR-PED-006 (medidas siempre largo × corto).
 
 ## Validaciones
 

@@ -20,7 +20,7 @@
 | BR-VEN-001 | Subir la foto de un ítem con venta `Señado` (o nula) la pasa a `'Foto'`. | `updateOrder`, `assignPhotoToStamp`, `assignPendingPhotoToStamp` | Servicio |
 | BR-VEN-002 | La venta de un ítem solo se puede cambiar a mano si está `Hecho`. | `CellVenta` (`isEnabled`) | **UI** |
 | BR-VEN-003 | El estado de envío solo se puede cambiar a mano si la venta está `Transferido`. | `CellEnvioEstado` | **UI** |
-| BR-VEN-004 | `sellos.restante = valor − seña`; `ordenes.restante = Σ(valor − seña) + costo de envío vigente` (0 si Retiro, sin empresa, **o tipo_pedido = Regalo**). | triggers `update_sello_restante`, `update_orden_totals`, `update_orden_restante_on_shipping_change`, `get_shipping_cost` | DB |
+| BR-VEN-004 | `sellos.restante = valor − seña`; `ordenes.restante = Σ(valor − seña) + costo de envío vigente` (0 si Retiro, sin empresa, **Andreani** — el envío se paga en el link —, `envio_pagado`, **o tipo_pedido = Regalo/Garantía**). | triggers `update_sello_restante`, `update_orden_totals`, `update_orden_restante_on_shipping_change`, `get_shipping_cost` | DB |
 | BR-VEN-005 | Guardar datos de envío en Envíos marca la orden y todos sus ítems como `Transferido`. | `handleSaveShippingData` (`app/envios/index.tsx`) | UI/Servicio |
 | BR-VEN-006 | Cargar el seguimiento de **Correo** desde el PDF marca todos los ítems `Transferido`; con **Andreani** no se toca la venta. | `app/pedidos/index.tsx` (`onApply`) | UI/Servicio |
 | BR-VEN-007 | Si todos los ítems **no regalo** de una orden **Venta** llevan ≥10 días en `'Foto'`, la orden y sus ítems pasan a `'Deudor'`. Órdenes Prueba/Regalo excluidas. | `marcar_ordenes_deudores_por_foto` (cron 09:00 UTC) | DB |

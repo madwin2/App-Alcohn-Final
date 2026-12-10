@@ -3,7 +3,7 @@ import type { Order, OrderItem } from '@/lib/types';
 import {
   ECONOMIA_ENVIO_SIN_TIPO_ARS,
   economiaEnvioImputadoArs,
-  ordenAndreaniConLinkAsignado,
+  ordenEnvioAndreani,
 } from './envioImputado';
 
 function item(shippingState: OrderItem['shippingState']): OrderItem {
@@ -46,13 +46,13 @@ function order(partial: Partial<Order> & { shippingState?: OrderItem['shippingSt
   } as unknown as Order;
 }
 
-describe('ordenAndreaniConLinkAsignado', () => {
-  it('detecta link actual o histórico', () => {
-    expect(ordenAndreaniConLinkAsignado(order({ andreaniLinkUrl: 'https://andreani.com/x' }))).toBe(true);
-    expect(ordenAndreaniConLinkAsignado(order({ andreaniTuvoLink: true }))).toBe(true);
-    expect(ordenAndreaniConLinkAsignado(order({}))).toBe(false);
+describe('ordenEnvioAndreani', () => {
+  it('es Andreani con o sin link; Correo no', () => {
+    expect(ordenEnvioAndreani(order({ andreaniLinkUrl: 'https://andreani.com/x' }))).toBe(true);
+    expect(ordenEnvioAndreani(order({ andreaniTuvoLink: true }))).toBe(true);
+    expect(ordenEnvioAndreani(order({}))).toBe(true);
     expect(
-      ordenAndreaniConLinkAsignado(
+      ordenEnvioAndreani(
         order({
           shipping: {
             carrier: 'CORREO_ARGENTINO',
@@ -67,15 +67,14 @@ describe('ordenAndreaniConLinkAsignado', () => {
 });
 
 describe('economiaEnvioImputadoArs', () => {
-  it('no imputa envío Andreani con link (plata no entra)', () => {
+  it('no imputa envío Andreani, con o sin link (plata no entra)', () => {
     const costs = { o1: 5000 };
     expect(economiaEnvioImputadoArs(order({ andreaniLinkUrl: 'https://x' }), costs)).toBe(0);
     expect(economiaEnvioImputadoArs(order({ andreaniTuvoLink: true }), costs)).toBe(0);
+    expect(economiaEnvioImputadoArs(order({}), costs)).toBe(0);
   });
 
-  it('sí imputa Andreani sin link y Correo', () => {
-    const costs = { o1: 5000 };
-    expect(economiaEnvioImputadoArs(order({}), costs)).toBe(5000);
+  it('sí imputa Correo', () => {
     expect(
       economiaEnvioImputadoArs(
         order({

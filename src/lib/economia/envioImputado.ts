@@ -19,12 +19,12 @@ export function economiaPedidoListoParaImputarEnvio(order: Order): boolean {
 }
 
 /**
- * Andreani con link (actual o histórico): el cliente paga en la web de Andreani;
- * esa plata no entra a Alcohn → no se imputa a ventas / transferido / regalos.
+ * Andreani (con o sin link asignado): el cliente paga el envío en el link de
+ * Andreani; esa plata no entra a Alcohn → no se imputa a ventas / transferido /
+ * regalos, ni se suma al restante (BR-COS-006, POL-038).
  */
-export function ordenAndreaniConLinkAsignado(order: Order): boolean {
-  if (order.shipping?.carrier !== 'ANDREANI') return false;
-  return Boolean(order.andreaniLinkUrl || order.andreaniTuvoLink);
+export function ordenEnvioAndreani(order: Order): boolean {
+  return order.shipping?.carrier === 'ANDREANI';
 }
 
 /**
@@ -40,7 +40,7 @@ export function economiaEnvioImputadoArs(
   if (order.international) {
     return aPesos(Number(order.internationalShipping || 0), order.international);
   }
-  if (ordenAndreaniConLinkAsignado(order)) return 0;
+  if (ordenEnvioAndreani(order)) return 0;
   if (orderHasShippingCarrierAndService(order)) {
     return shippingCostByOrderId[order.id] ?? defaultSinTipoArs;
   }

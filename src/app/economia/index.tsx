@@ -77,7 +77,7 @@ import {
   economiaEnvioImputadoArs,
   economiaPedidoListoParaImputarEnvio,
   orderHasShippingCarrierAndService,
-  ordenAndreaniConLinkAsignado,
+  ordenEnvioAndreani,
 } from '@/lib/economia/envioImputado';
 import {
   GASTOS_MONTHLY_UPDATED_EVENT,
@@ -557,7 +557,7 @@ export default function EconomiaPage() {
       (o) =>
         orderHasShippingCarrierAndService(o) &&
         economiaPedidoListoParaImputarEnvio(o) &&
-        !ordenAndreaniConLinkAsignado(o),
+        !ordenEnvioAndreani(o),
     );
     if (!conEnvioCargado.length) {
       setShippingCostByOrderId({});

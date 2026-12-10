@@ -15,8 +15,9 @@ export function CellRestante({ order }: CellRestanteProps) {
 
   // Obtener el costo de envío cuando cambia la empresa o tipo de servicio
   // Envío ya pagado (pedido web con Openpay): no se debe, no se suma.
+  // Andreani: el cliente paga el envío en el link de Andreani, no se suma.
   useEffect(() => {
-    if (order.shippingPaid) {
+    if (order.shippingPaid || order.shipping?.carrier === 'ANDREANI') {
       setShippingCost(0);
       return;
     }
