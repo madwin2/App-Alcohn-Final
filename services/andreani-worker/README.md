@@ -71,7 +71,8 @@ correr un túnel SSH que crea un SOCKS en el VPS saliendo por el WiFi de la ofic
    ```bat
    services\andreani-worker\scripts\office-tunnel.bat
    ```
-   Dejar la ventana abierta.
+   Dejar la ventana abierta. El mismo túnel lo usa el worker de Correo Argentino
+   (`MICORREO_PROXY_SERVER`).
 3. Probar:
    ```bash
    # en el VPS
@@ -80,3 +81,63 @@ correr un túnel SSH que crea un SOCKS en el VPS saliendo por el WiFi de la ofic
    ```
 
 El worker sigue en Hetzner; la oficina solo presta la IP.
+
+### Varias PCs sin pisarse
+
+El puerto `11080` del VPS lo puede tener **una sola conexión**. `office-tunnel.ps1`
+ya no corta el túnel ajeno al arrancar: si otra PC lo tiene, queda **en espera**
+reintentando cada 10 s y lo toma sola cuando la activa se apaga o se cae.
+(`-Force` recupera el comportamiento viejo de cortar el túnel ajeno; necesita
+una clave con consola en el VPS.)
+
+Para que una PC caída de golpe no deje el puerto tomado, el VPS tiene que
+cortar conexiones muertas (`/etc/ssh/sshd_config.d/60-alcohn-tunel.conf`):
+
+```
+ClientAliveInterval 15
+ClientAliveCountMax 3
+```
+
+### Como servicio (PCs fijas de la oficina)
+
+Solo en PCs **fijas de la oficina**: el túnel sale por la IP de donde esté la PC.
+
+**Instalar en una PC:** doble clic en **`InstalarTunelAlcohn.exe`** → "Sí" en el
+aviso de Windows → cartel con el resultado (`ACTIVO` o `EN ESPERA`). Nada más.
+Si el usuario no es administrador, Windows pide la contraseña de un administrador.
+
+El `.exe` registra la tarea **"Alcohn - Tunel oficina"**: corre como SYSTEM al
+prender la PC (sin iniciar sesión), sin ventana, se reconecta sola y Windows la
+relanza si el script muere. Archivos en `C:\ProgramData\AlcohnTunel`:
+`tunel.log` (cambios de estado), `estado.txt` (`activo` desde esa hora, `espera`
+o `sin-conexion` con la hora del último intento). Registro de la instalación en
+`%TEMP%\AlcohnTunel-instalacion.log`. Correrlo de nuevo actualiza la instalación.
+
+**Clave compartida.** El `.exe` trae adentro una clave del túnel
+(`alcohn-tunel-compartida`) autorizada en el VPS solo para abrir el túnel en
+`127.0.0.1:11080`: sin consola ni otros puertos. Por eso no hay que autorizar
+cada PC. Contras aceptadas: quien copie el `.exe` puede ocupar el túnel cuando
+ninguna PC de la oficina lo tiene, y revocar es para todas (clave nueva + reinstalar).
+
+⚠️ **El `.exe` y la clave privada NO van al repositorio.** Se guardan en un lugar
+privado del equipo. Para rearmarlo (por ejemplo, si cambian los scripts):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File services\andreani-worker\scripts\build-tunnel-installer.ps1 -KeyFile <carpeta privada>\tunel_ed25519 -OutDir <carpeta privada>
+```
+
+Compila `scripts/tunnel-installer/InstalarTunel.cs` con el `csc.exe` de .NET
+Framework (viene con Windows); se rehúsa a escribir dentro del repo.
+
+**Rotar la clave** (si se filtra el `.exe`): generar una nueva con `ssh-keygen`
+(ver `build-tunnel-installer.ps1`), autorizarla, rearmar el `.exe`, reinstalar en
+las PCs y revocar la vieja:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File services\andreani-worker\scripts\authorize-office-tunnel.ps1 -List
+powershell -ExecutionPolicy Bypass -File services\andreani-worker\scripts\authorize-office-tunnel.ps1 -Revoke alcohn-tunel-compartida
+```
+
+Desinstalar en una PC: `install-office-tunnel.ps1 -Uninstall` (como admin).
+`install-office-tunnel.ps1` sin clave al lado genera una clave propia de la PC,
+que hay que autorizar con `authorize-office-tunnel.ps1 -KeyLineFile`.

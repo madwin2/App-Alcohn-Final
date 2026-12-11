@@ -21,7 +21,7 @@
 ## Dependencias operativas
 
 - **Sesión**: se guarda en `data/storage-state.json`; si el portal pide captcha/2FA, hay que loguearse a mano con navegador visible.
-- **Red**: Andreani bloquea la IP del VPS → túnel SOCKS **desde la PC de la oficina** (`scripts/office-tunnel.bat/.ps1`) que debe quedar abierto. ❓ [Q-AND-003](../14-open-questions/envios.md#q-and-003).
+- **Red**: Andreani bloquea la IP del VPS → túnel SOCKS **desde la PC de la oficina** (`scripts/office-tunnel.bat/.ps1`) que debe quedar abierto. Lo comparte el worker de Correo Argentino. Varias PCs fijas de la oficina pueden correrlo como servicio de Windows (instalador de doble clic `InstalarTunelAlcohn.exe`, con clave compartida; se guarda fuera del repo): una tiene el túnel y las demás esperan turno sin pisarse (ver `services/andreani-worker/README.md`). ❓ [Q-AND-003](../14-open-questions/envios.md#q-and-003).
 - La revisión de links no usa la sesión del portal (los links y la API son públicos: no piden login), pero **sí el túnel**: Andreani bloquea por IP, con o sin login (🔶 no probado desde el VPS sin túnel para estas URLs). Por eso corre solo dentro de "Traer etiquetas", cuando el túnel está abierto.
 - Scripts de diagnóstico y mantenimiento en `services/andreani-worker/src/scripts/`.
 
