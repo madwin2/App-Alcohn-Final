@@ -1635,6 +1635,29 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 91,
+    date: '2026-12-11',
+    title: 'Andreani en automático',
+    version: '2.09',
+    slides: [
+      {
+        heading: 'Etiquetas y seguimientos de Andreani, solos',
+        body: 'A las 8, 14 y 18 h la app trae las etiquetas nuevas y actualiza los seguimientos sin que toques nada: los pedidos que Andreani ya recibió pasan a Despachado y al cliente le llega el seguimiento. Los botones siguen estando para cuando lo necesites antes.',
+        icon: Truck,
+      },
+      {
+        heading: 'Links listos antes de la foto',
+        body: 'La app mira qué pedidos de Andreani tienen sellos haciéndose o hechos sin foto y genera los links que falten, uno por pedido. Si hay 12 pedidos así y 5 links disponibles, genera 7. Lo revisa cada hora de 9 a 19 h.',
+        icon: Link2,
+      },
+      {
+        heading: 'Cuándo corrió y cuándo vuelve a correr',
+        body: 'En el panel de etiquetas de Andreani dice el horario, la próxima corrida y cómo salió la última (✓ o ✗). Si falló, por ejemplo porque el túnel de la oficina estaba caído, lo reintenta a los 20 minutos.',
+        icon: RefreshCw,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

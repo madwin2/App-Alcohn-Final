@@ -1,4 +1,4 @@
-import { runGenerateJob, runRefillJob } from './generate-service.js';
+import { runGenerateJob, runLinksForDemandJob, runRefillJob } from './generate-service.js';
 import { runSyncLabelsJob } from './sync-labels-service.js';
 import { runSyncTrackingJob } from './sync-tracking-service.js';
 import { runCheckLinksJob } from './check-links-service.js';
@@ -71,6 +71,16 @@ export function enqueueRefillJob(min?: number): Promise<GenerateResult> {
     `En cola: refill (min=${min ?? 15})`,
     `Refill pool (min=${min ?? 15})…`,
     () => runRefillJob(min),
+    (r) => ({ ok: r.status === 'ok', message: r.message }),
+  );
+}
+
+export function enqueueLinksForDemandJob(): Promise<GenerateResult> {
+  return enqueue(
+    'generate',
+    'En cola: links para pedidos en máquina',
+    'Calculando y generando links para pedidos en máquina…',
+    () => runLinksForDemandJob(),
     (r) => ({ ok: r.status === 'ok', message: r.message }),
   );
 }

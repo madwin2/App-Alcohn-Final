@@ -2,7 +2,13 @@ import { loadConfig, assertRuntimeConfig } from './config.js';
 import { createOnePaymentLink, goToAnotherShipment } from './andreani/create-link.js';
 import { closeBrowser, openAuthenticatedPage } from './andreani/session.js';
 import { setJobDetail } from './job-status.js';
-import { countDisponibles, insertDisponibleLinks } from './supabase.js';
+import {
+  countDisponibles,
+  countFreshDisponibles,
+  insertDisponibleLinks,
+  loadLinkDemandInput,
+} from './supabase.js';
+import { linksAGenerar, ordenesQueNecesitanLink } from './link-demand.js';
 import type { GenerateResult } from './types.js';
 
 export async function runGenerateJob(count: number): Promise<GenerateResult> {
@@ -142,6 +148,45 @@ export async function runRefillJob(minRaw?: number): Promise<GenerateResult> {
     ...result,
     message: `Refill (min=${min}): ${result.message}`,
   };
+}
+
+/**
+ * Genera los links que van a hacer falta: un link por pedido Andreani que está en máquina
+ * o hecho sin foto y todavía no tiene link, menos los disponibles frescos (ADR-031).
+ */
+export async function runLinksForDemandJob(): Promise<GenerateResult & { demanda?: number }> {
+  let demanda = 0;
+  let disponibles = 0;
+  try {
+    const input = await loadLinkDemandInput();
+    demanda = ordenesQueNecesitanLink(input.items, input.ordenesConLink).length;
+    disponibles = await countFreshDisponibles();
+  } catch (error) {
+    return {
+      status: 'system_error',
+      message: error instanceof Error ? error.message : String(error),
+      httpStatus: 503,
+      generated: 0,
+      urls: [],
+    };
+  }
+
+  const need = linksAGenerar(demanda, disponibles);
+  const base = `${demanda} pedido(s) en máquina o sin foto, ${disponibles} link(s) disponibles`;
+  if (!need) {
+    return {
+      status: 'ok',
+      message: `Links: ${base}, no hace falta generar.`,
+      httpStatus: 200,
+      generated: 0,
+      urls: [],
+      demanda,
+      details: { poolDisponibles: disponibles, requested: 0 },
+    };
+  }
+  console.log(`[andreani] links por demanda: ${base} → generar ${need}`);
+  const result = await runGenerateJob(need);
+  return { ...result, demanda, message: `Links (${base}): ${result.message}` };
 }
 
 export async function shutdownWorker(): Promise<void> {

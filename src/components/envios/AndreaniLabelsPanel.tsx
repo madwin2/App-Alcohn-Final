@@ -29,9 +29,12 @@ import {
 } from '@/lib/supabase/services/andreaniEtiquetas.service';
 import {
   andreaniJobKindLabel,
+  describeAndreaniAutoSync,
   fetchAndreaniWorkerJob,
+  fetchAndreaniWorkerStatus,
   isAndreaniJobActive,
   waitAndreaniWorkerJob,
+  type AndreaniAutoSync,
   type AndreaniWorkerJob,
 } from '@/lib/andreaniWorkerJob';
 import { normalizePhoneDigits } from '@/lib/utils/shippingNormalization';
@@ -119,6 +122,8 @@ export function AndreaniLabelsPanel({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadingAll, setDownloadingAll] = useState(false);
   const [workerJob, setWorkerJob] = useState<AndreaniWorkerJob | null>(null);
+  const [autoSync, setAutoSync] = useState<AndreaniAutoSync | null>(null);
+  const lastAutoSyncAtRef = useRef<string | null | undefined>(undefined);
   const [isExpanded, setIsExpanded] = useState(true);
   const [downloadedIds, setDownloadedIds] = useState<Set<string>>(() => new Set());
   const [ventaBusyId, setVentaBusyId] = useState<string | null>(null);
@@ -173,8 +178,10 @@ export function AndreaniLabelsPanel({
   useEffect(() => {
     let cancelled = false;
     const tick = async () => {
-      const job = await fetchAndreaniWorkerJob();
-      if (!cancelled) setWorkerJob(job);
+      const status = await fetchAndreaniWorkerStatus();
+      if (cancelled) return;
+      setWorkerJob(status.job);
+      setAutoSync(status.autoSync);
     };
     void tick();
     const id = window.setInterval(() => {
@@ -186,7 +193,17 @@ export function AndreaniLabelsPanel({
     };
   }, []);
 
+  // Terminó una corrida automática (8/14/18 h) con el panel abierto: traer lo nuevo.
+  useEffect(() => {
+    if (!autoSync) return;
+    const at = autoSync.last?.at ?? null;
+    const prev = lastAutoSyncAtRef.current;
+    lastAutoSyncAtRef.current = at;
+    if (prev !== undefined && at && at !== prev) void refresh();
+  }, [autoSync, refresh]);
+
   const jobActive = isAndreaniJobActive(workerJob);
+  const autoSyncText = describeAndreaniAutoSync(autoSync);
 
   const ordersById = useMemo(() => {
     const map = new Map<string, Order>();
@@ -993,6 +1010,18 @@ export function AndreaniLabelsPanel({
           {isExpanded ? (
             <p className="mt-0.5 text-xs text-muted-foreground pl-5">
               Traé las etiquetas pagadas del portal. El PDF de despacho se habilita cuando todo está Hecho y la venta Transferido.
+            </p>
+          ) : null}
+          {autoSyncText ? (
+            <p
+              className="mt-0.5 truncate pl-5 text-[11px] text-muted-foreground"
+              title={
+                autoSync?.last
+                  ? `Traer etiquetas + Actualizar seguimientos, solos. Última corrida: ${autoSync.last.message}`
+                  : 'Traer etiquetas + Actualizar seguimientos, solos.'
+              }
+            >
+              {autoSyncText}
             </p>
           ) : null}
         </div>

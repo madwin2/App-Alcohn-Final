@@ -43,4 +43,6 @@ Decisiones de producto/arquitectura **reconstruidas** a partir de los planes en 
 
 [ADR-030 · Venta por WhatsApp con muestra web](ADR-030-venta-whatsapp-con-muestra-web.md): el pedido queda vinculado a la muestra web (`ordenes.muestra_web_id`) y el Purchase a Ventas WhatsApp lleva el clic del anuncio (`fbc`) de esa muestra si es de los 7 días previos.
 
+[ADR-031 · Andreani en automático](ADR-031-andreani-automatico.md): el worker trae etiquetas y actualiza seguimientos solo a las 8, 14 y 18 h (AR), con un reintento a los 20 min si el túnel está caído.
+
 1. Contexto (qué problema), 2. Decisión, 3. Alternativas descartadas, 4. Consecuencias (qué módulos cambian), 5. Fuente (issue, plan, conversación), 6. Fecha. Actualizar módulos, reglas y estados afectados.

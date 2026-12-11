@@ -4,11 +4,19 @@ import { envFileExists, loadConfig } from './config.js';
 import {
   enqueueCheckLinksJob,
   enqueueGenerateJob,
+  enqueueLinksForDemandJob,
   enqueueRefillJob,
   enqueueSyncLabelsJob,
   enqueueSyncTrackingJob,
 } from './job-queue.js';
 import { parseScheduleHours, startCheckLinksSchedule } from './check-links-schedule.js';
+import {
+  getAutoSyncSnapshot,
+  parseAutoSyncHours,
+  parseLinksHours,
+  startAutoSyncSchedule,
+  startLinksSchedule,
+} from './auto-sync.js';
 import { shutdownWorker } from './generate-service.js';
 import { getWorkerJobSnapshot } from './job-status.js';
 import { countDisponibles } from './supabase.js';
@@ -255,6 +263,7 @@ export function startServer(): void {
           hasSupabase: Boolean(config.supabaseUrl && config.supabaseServiceRoleKey),
           poolDisponibles,
           job: getWorkerJobSnapshot(),
+          autoSync: getAutoSyncSnapshot(),
         });
         return;
       }
@@ -264,7 +273,7 @@ export function startServer(): void {
           sendJson(res, 401, { status: 'system_error', message: 'No autorizado' });
           return;
         }
-        sendJson(res, 200, { ok: true, job: getWorkerJobSnapshot() });
+        sendJson(res, 200, { ok: true, job: getWorkerJobSnapshot(), autoSync: getAutoSyncSnapshot() });
         return;
       }
 
@@ -318,8 +327,22 @@ export function startServer(): void {
     server.close(() => process.exit(0));
   };
 
-  startCheckLinksSchedule(parseScheduleHours(process.env.ANDREANI_CHECK_LINKS_HOURS), () =>
-    enqueueCheckLinksJob('programada'),
+  const autoSyncHours = parseAutoSyncHours(process.env.ANDREANI_AUTO_SYNC_HOURS);
+  startAutoSyncSchedule(autoSyncHours, {
+    syncLabels: () => enqueueSyncLabelsJob(),
+    syncTracking: () => enqueueSyncTrackingJob(),
+    generateLinks: () => enqueueLinksForDemandJob(),
+  });
+  if (autoSyncHours.length) {
+    startLinksSchedule(parseLinksHours(process.env.ANDREANI_LINKS_HOURS, autoSyncHours), () =>
+      enqueueLinksForDemandJob(),
+    );
+  }
+
+  // "Traer etiquetas" ya revisa los links: a esas horas no hace falta la revisión suelta.
+  startCheckLinksSchedule(
+    parseScheduleHours(process.env.ANDREANI_CHECK_LINKS_HOURS).filter((h) => !autoSyncHours.includes(h)),
+    () => enqueueCheckLinksJob('programada'),
   );
 
   process.on('SIGINT', shutdown);

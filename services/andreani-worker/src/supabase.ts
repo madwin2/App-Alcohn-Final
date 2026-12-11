@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadConfig } from './config.js';
+import type { DemandItem } from './link-demand.js';
 
 let client: SupabaseClient | null = null;
 
@@ -583,4 +584,65 @@ export async function assignEtiquetaToOrden(etiquetaId: string, ordenId: string)
     p_orden_id: ordenId,
   });
   if (error) throw error;
+}
+
+/** Links disponibles que todavía se pueden asignar (`asignar_link_andreani` usa < 30 h). */
+export async function countFreshDisponibles(): Promise<number> {
+  const supabase = getSupabase();
+  const desde = new Date(Date.now() - 30 * 3_600_000).toISOString();
+  const { count, error } = await supabase
+    .from('envios_andreani_links')
+    .select('id', { count: 'exact', head: true })
+    .eq('estado', 'disponible')
+    .gte('creado_en', desde);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/**
+ * Ítems de pedidos Andreani abiertos de los últimos 60 días (sin despachar ni Deudor)
+ * y los pedidos que ya tienen link asignado. Insumo de `ordenesQueNecesitanLink`.
+ */
+export async function loadLinkDemandInput(): Promise<{
+  items: DemandItem[];
+  ordenesConLink: Set<string>;
+}> {
+  const supabase = getSupabase();
+  const desde = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  const { data: ordenes, error } = await supabase
+    .from('ordenes')
+    .select('id, estado_envio, estado_orden')
+    .eq('empresa_envio', 'Andreani')
+    .gte('created_at', desde);
+  if (error) throw error;
+  const abiertas = (ordenes ?? [])
+    .filter(
+      (o) =>
+        !['Despachado', 'Seguimiento Enviado'].includes(String(o.estado_envio ?? '')) &&
+        String(o.estado_orden ?? '') !== 'Deudor',
+    )
+    .map((o) => String(o.id));
+  if (!abiertas.length) return { items: [], ordenesConLink: new Set() };
+
+  const items: DemandItem[] = [];
+  const ordenesConLink = new Set<string>();
+  for (let i = 0; i < abiertas.length; i += 200) {
+    const chunk = abiertas.slice(i, i + 200);
+    const [sellos, links] = await Promise.all([
+      supabase.from('sellos').select('orden_id, item_type, estado_fabricacion, foto_sello').in('orden_id', chunk),
+      supabase.from('envios_andreani_links').select('orden_id').eq('estado', 'asignado').in('orden_id', chunk),
+    ]);
+    if (sellos.error) throw sellos.error;
+    if (links.error) throw links.error;
+    for (const s of sellos.data ?? []) {
+      items.push({
+        ordenId: String(s.orden_id),
+        itemType: s.item_type ?? null,
+        estadoFabricacion: s.estado_fabricacion ?? null,
+        tieneFoto: Boolean(s.foto_sello),
+      });
+    }
+    for (const l of links.data ?? []) if (l.orden_id) ordenesConLink.add(String(l.orden_id));
+  }
+  return { items, ordenesConLink };
 }

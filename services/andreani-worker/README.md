@@ -57,6 +57,15 @@ Cron sugerido (cada 6–12 h): `POST /refill { "min": 15 }`.
 
 Ver `fixtures/FLOW.md`.
 
+## Automático: etiquetas y seguimientos (8, 14 y 18 h)
+
+`src/auto-sync.ts` corre `sync-labels` y después `sync-tracking` a las horas de
+`ANDREANI_AUTO_SYNC_HOURS` (hora Argentina; sin configurar = `8,14,18`, `off` = apagado),
+en la misma cola que los botones. Si falla (túnel caído) reintenta una vez a los 20 min.
+Al final genera los links que hagan falta (`link-demand.ts`: un link por pedido Andreani sin link con sellos
+en máquina o Hecho sin foto, menos los disponibles < 30 h; tope 30) y además revisa solo eso cada hora de
+9 a 19 h (`ANDREANI_LINKS_HOURS`). El estado sale en `GET /jobs` y `GET /health` → `autoSync` (lo muestra el panel). ADR-031.
+
 ## Túnel oficina (sin pagar proxy)
 
 Andreani bloquea la IP de Hetzner. Solución simple: desde la PC de la oficina

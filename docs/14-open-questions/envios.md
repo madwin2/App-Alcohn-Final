@@ -113,6 +113,7 @@
 - **Por qué importa**: si corre cuando el túnel está cerrado, se saltea; "Traer etiquetas" la corre igual, así que solo cambia cuán temprano se ve quién no completó el link.
 - **Impacto**: bajo.
 - Respuesta: Solo manual, como paso previo a "Traer etiquetas": el túnel se abre a mano y a veces se cae. La revisión por horario queda apagada (`ANDREANI_CHECK_LINKS_HOURS` vacío u `off`). Documentado en [WF-07](../03-workflows/WF-07-envio-andreani.md) y [ADR-029](../13-decisions/ADR-029-revision-de-links-andreani.md).
+- Actualización 2026-12-11: con el túnel como servicio de Windows siempre activo, el equipo pidió correr "Traer etiquetas" + "Actualizar seguimientos" a las **8, 14 y 18 h** ([ADR-031](../13-decisions/ADR-031-andreani-automatico.md)). La revisión de links va adentro de esa corrida.
 
 ### Q-ENV-009
 - **Módulo**: Envíos · **Estado**: pendiente

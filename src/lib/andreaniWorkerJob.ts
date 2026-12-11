@@ -10,15 +10,66 @@ export type AndreaniWorkerJob = {
   updatedAt: string;
 };
 
-export async function fetchAndreaniWorkerJob(): Promise<AndreaniWorkerJob | null> {
+/** Corrida automática de "Traer etiquetas" + "Actualizar seguimientos" (worker, hora AR). */
+export type AndreaniAutoSync = {
+  hours: number[];
+  nextAt: string | null;
+  retryAt: string | null;
+  running: boolean;
+  last: { at: string; ok: boolean; message: string } | null;
+};
+
+export async function fetchAndreaniWorkerStatus(): Promise<{
+  job: AndreaniWorkerJob | null;
+  autoSync: AndreaniAutoSync | null;
+}> {
   try {
     const res = await fetch('/api/andreani-job-status');
-    if (!res.ok) return null;
-    const json = (await res.json().catch(() => null)) as { job?: AndreaniWorkerJob } | null;
-    return json?.job ?? null;
+    if (!res.ok) return { job: null, autoSync: null };
+    const json = (await res.json().catch(() => null)) as {
+      job?: AndreaniWorkerJob;
+      autoSync?: AndreaniAutoSync;
+    } | null;
+    return { job: json?.job ?? null, autoSync: json?.autoSync ?? null };
   } catch {
-    return null;
+    return { job: null, autoSync: null };
   }
+}
+
+export async function fetchAndreaniWorkerJob(): Promise<AndreaniWorkerJob | null> {
+  return (await fetchAndreaniWorkerStatus()).job;
+}
+
+function horaAr(iso: string): string {
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(iso));
+}
+
+function diaAr(iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(iso));
+}
+
+/** "Automático 8, 14 y 18 h · próxima 14:00 · última 08:02 ✓" (null si está apagado). */
+export function describeAndreaniAutoSync(auto: AndreaniAutoSync | null, now = new Date()): string | null {
+  if (!auto || !auto.hours.length) return null;
+  const hs = auto.hours.map(String);
+  const horas = hs.length > 1 ? `${hs.slice(0, -1).join(', ')} y ${hs[hs.length - 1]} h` : `${hs[0]} h`;
+  const parts = [`Automático ${horas}`];
+  if (auto.running) parts.push('corriendo ahora');
+  else if (auto.retryAt) parts.push(`reintenta ${horaAr(auto.retryAt)}`);
+  else if (auto.nextAt) {
+    const hoy = diaAr(now.toISOString()) === diaAr(auto.nextAt);
+    parts.push(`próxima ${hoy ? '' : 'mañana '}${horaAr(auto.nextAt)}`);
+  }
+  if (auto.last) {
+    const hoy = diaAr(now.toISOString()) === diaAr(auto.last.at);
+    parts.push(`última ${hoy ? '' : `${diaAr(auto.last.at).slice(8, 10)}/${diaAr(auto.last.at).slice(5, 7)} `}${horaAr(auto.last.at)} ${auto.last.ok ? '✓' : '✗'}`);
+  }
+  return parts.join(' · ');
 }
 
 export function isAndreaniJobActive(job: AndreaniWorkerJob | null | undefined): boolean {

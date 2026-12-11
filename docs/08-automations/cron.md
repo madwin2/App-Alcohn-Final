@@ -16,9 +16,9 @@
 
 | Dónde | Horario | Qué hace |
 |---|---|---|
+| andreani-worker (`auto-sync.ts`) | **8, 14 y 18 h AR**, todos los días (`ANDREANI_AUTO_SYNC_HOURS`; sin configurar = esas horas, `off` = apagada) | "Traer etiquetas" (que primero revisa los links), "Actualizar seguimientos" y **links para los pedidos en máquina** (uno por pedido Andreani sin link con sellos Haciendo o Hecho sin foto, menos el pool fresco). Además, cada hora de 9 a 19 h, solo los links (`ANDREANI_LINKS_HOURS`). Puede pasar pedidos a `Despachado` → WhatsApp de seguimiento al cliente. Si falla (túnel caído), reintenta una vez a los 20 min. Estado en `GET /jobs` → `autoSync`, visible en el panel. [ADR-031](../13-decisions/ADR-031-andreani-automatico.md) |
 | andreani-worker (`check-links-schedule.ts`) | **Apagada** (`ANDREANI_CHECK_LINKS_HOURS` vacío u `off`) | Revisión de links Andreani por horario. No se usa: el túnel de oficina se abre a mano y a veces se cae ([Q-AND-005](../14-open-questions/envios.md#q-and-005)); la revisión corre como primer paso de "Traer etiquetas" ([ADR-029](../13-decisions/ADR-029-revision-de-links-andreani.md)). Si se configuran horas y el túnel está cerrado, la corrida se saltea |
 
 ## No existe (pero se sugiere en documentación)
 
 - Refill automático del pool de Andreani (`POST /refill`, "cron sugerido cada 6–12 h" en el README del worker). ❓ [Q-AND-002](../14-open-questions/envios.md#q-and-002)
-- Actualización automática de tracking de Andreani (hoy es un botón).
