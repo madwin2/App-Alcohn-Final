@@ -1658,6 +1658,19 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 92,
+    date: '2026-12-14',
+    title: 'Pedidos sin mensajes automáticos',
+    version: '2.10',
+    slides: [
+      {
+        heading: 'Que no le llegue ningún WhatsApp automático',
+        body: 'Al cargar un pedido, si marcás «No enviar aviso de confirmación», aparece otra casilla: «Tampoco mandar mensajes automáticos por el resto del pedido». Con esa marcada, al cliente no le llega ningún WhatsApp automático de ese pedido: ni diseño listo, ni pedido listo, ni envío, ni recordatorios.',
+        icon: MessageCircle,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */
@@ -1672,16 +1685,3 @@ export function getLatestChangelogEntry(): ChangelogEntry | null {
 export function getChangelogEntriesFrom(minId: number): ChangelogEntry[] {
   return CHANGELOG_ENTRIES.filter((e) => e.id >= minId).sort((a, b) => a.id - b.id);
 }
-  {
-    id: 92,
-    date: '2026-12-14',
-    title: 'Pedidos sin mensajes automáticos',
-    version: '2.10',
-    slides: [
-      {
-        heading: 'Que no le llegue ningún WhatsApp automático',
-        body: 'Al cargar un pedido, si marcás «No enviar aviso de confirmación», aparece otra casilla: «Tampoco mandar mensajes automáticos por el resto del pedido». Con esa marcada, al cliente no le llega ningún WhatsApp automático de ese pedido: ni diseño listo, ni pedido listo, ni envío, ni recordatorios.',
-        icon: MessageCircle,
-      },
-    ],
-  },
