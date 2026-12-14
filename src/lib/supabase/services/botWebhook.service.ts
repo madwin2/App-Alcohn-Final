@@ -21,6 +21,20 @@ export async function invokeBotWebhook(input: InvokeBotWebhookInput): Promise<vo
   const telefono = (input.numeroTelefono || '').trim();
   if (!telefono) return;
 
+  // Pedido marcado «sin mensajes automáticos» en el alta: no se le manda nada.
+  const ordenId = input.datos?.numero_pedido ?? input.datos?.orden_id;
+  if (typeof ordenId === 'string' && ordenId) {
+    const { data } = await supabase
+      .from('ordenes')
+      .select('sin_mensajes_automaticos')
+      .eq('id', ordenId)
+      .maybeSingle();
+    if ((data as { sin_mensajes_automaticos?: boolean } | null)?.sin_mensajes_automaticos === true) {
+      console.info(`${input.tipo} omitido: pedido sin mensajes automáticos`);
+      return;
+    }
+  }
+
   const { error } = await supabase.functions.invoke(WEBHOOK_FN, {
     body: {
       numero_telefono: telefono,

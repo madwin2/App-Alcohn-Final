@@ -355,6 +355,7 @@ export const mapOrdenToOrder = (
       return 'VENTA' as const;
     })(),
     testReason: (orden as { motivo_prueba?: string | null }).motivo_prueba ?? null,
+    autoMessagesMuted: (orden as { sin_mensajes_automaticos?: boolean | null }).sin_mensajes_automaticos === true,
     originOrderId: (orden as { orden_origen_id?: string | null }).orden_origen_id ?? null,
     takenBy: takenBy || null,
     totalValue: orden.valor_total ? Number(orden.valor_total) : 0,
@@ -467,6 +468,8 @@ export const mapOrderToOrden = (
     tipo_pedido: tipoPedidoDb as 'Venta' | 'Prueba' | 'Regalo' | 'Garantía',
     motivo_prueba: orderType === 'PRUEBA' ? (order.testReason || null) : null,
     orden_origen_id: orderType === 'GARANTIA' ? (order.originOrderId || null) : null,
+    // Solo se manda si se marcó (así no hace falta la columna para el resto de los altas).
+    ...(order.autoMessagesMuted ? { sin_mensajes_automaticos: true } : {}),
   };
 };
 

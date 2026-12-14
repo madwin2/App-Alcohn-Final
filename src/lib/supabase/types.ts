@@ -106,6 +106,8 @@ export interface Database {
           motivo_prueba?: string | null;
           /** Pedido original cuando tipo_pedido = Garantía. */
           orden_origen_id?: string | null;
+          /** true: no se manda ningún WhatsApp automático de este pedido. */
+          sin_mensajes_automaticos?: boolean;
           created_at: string | null;
           updated_at: string | null;
         };

@@ -108,6 +108,7 @@ Tocá **Nuevo**. Se abre **Nuevo Pedido** en pasos.
 3. **Canal de contacto**: WhatsApp, Instagram, Facebook, Email, Web u Otro.
 4. **Pedido internacional**: marcalo solo si el cliente es de otro país y elegí el **País**. Los montos se cargan en la moneda de ese país y el envío queda como DHL Internacional.
 5. **No enviar aviso de confirmación al cliente**: marcalo solo si estás cargando tarde un pedido que el cliente ya sabe que se tomó, para que no le llegue el WhatsApp de confirmación.
+   - Con esa marcada aparece **Tampoco mandar mensajes automáticos por el resto del pedido**: al cliente no le llega ningún WhatsApp automático de ese pedido (diseño vectorizado, pedido listo, accesorio listo, pedido enviado, recordatorio de pago, pedido actualizado). Queda guardado en el pedido y no se puede cambiar desde la app. No aparece cuando sumás un regalo a un pedido abierto. Cuando se despacha, ese pedido queda en **Despachado**: no pasa solo a Seguimiento Enviado porque no se manda el seguimiento.
 6. Tocá **Continuar a Pedido**.
 
 Si el cliente ya existía y cambiaste su nombre, teléfono o email, la app **actualiza** sus datos.

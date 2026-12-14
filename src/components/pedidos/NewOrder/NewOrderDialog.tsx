@@ -81,6 +81,7 @@ export function NewOrderDialog({
   const [currentStep, setCurrentStep] = useState(1);
   const [customerData, setCustomerData] = useState<NewOrderFormData['customer'] | null>(null);
   const [skipConfirmationWebhook, setSkipConfirmationWebhook] = useState(false);
+  const [muteAutoMessages, setMuteAutoMessages] = useState(false);
   const [orderType, setOrderType] = useState<OrderType>('VENTA');
   const [testReason, setTestReason] = useState('');
   const [attachGiftToOrderId, setAttachGiftToOrderId] = useState<string | null>(null);
@@ -105,6 +106,7 @@ export function NewOrderDialog({
     stepData: {
       customer?: NewOrderFormData['customer'];
       skipConfirmationWebhook?: boolean;
+      muteAutoMessages?: boolean;
       internationalCountryIso2?: PaisInternacional['iso2'] | null;
       orderType?: OrderType;
       testReason?: string;
@@ -120,6 +122,9 @@ export function NewOrderDialog({
       setAttachGiftToOrderId(nextType === 'REGALO' ? stepData.attachGiftToOrderId ?? null : null);
       // Prueba nunca avisa al cliente (cliente interno sin teléfono).
       setSkipConfirmationWebhook(nextType === 'PRUEBA' || stepData.skipConfirmationWebhook === true);
+      setMuteAutoMessages(
+        nextType !== 'PRUEBA' && stepData.skipConfirmationWebhook === true && stepData.muteAutoMessages === true,
+      );
       setInternationalCountryIso2(nextType === 'VENTA' ? stepData.internationalCountryIso2 ?? null : null);
       if (nextType !== orderType) {
         // Si cambió el tipo con diseños ya guardados, alinearlos (valores en 0, marca de regalo, sin envío en Prueba).
@@ -195,6 +200,8 @@ export function NewOrderDialog({
         orderType,
         testReason: orderType === 'PRUEBA' ? testReason : undefined,
         attachGiftToOrderId: orderType === 'REGALO' ? attachGiftToOrderId : null,
+        skipConfirmationWebhook,
+        muteAutoMessages,
         order: {
           ...firstDesign.order,
           requestedHeightMm: firstDesign.order.requestedHeightMm || firstDesign.order.requestedWidthMm,
@@ -274,6 +281,7 @@ export function NewOrderDialog({
       setCurrentStep(1);
       setCustomerData(null);
       setSkipConfirmationWebhook(false);
+      setMuteAutoMessages(false);
       setOrderType('VENTA');
       setTestReason('');
       setAttachGiftToOrderId(null);
@@ -296,6 +304,7 @@ export function NewOrderDialog({
     setCurrentStep(1);
     setCustomerData(null);
     setSkipConfirmationWebhook(false);
+    setMuteAutoMessages(false);
     setOrderType('VENTA');
     setTestReason('');
     setAttachGiftToOrderId(null);
@@ -358,6 +367,7 @@ export function NewOrderDialog({
             ? { customer: initialCustomer as NewOrderFormData['customer'] }
             : {}),
         skipConfirmationWebhook,
+        muteAutoMessages,
         internationalCountryIso2,
         orderType,
         testReason,

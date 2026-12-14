@@ -204,7 +204,10 @@ export const notifyOrderRegistered = async (order: Order): Promise<void> => {
 
 /** true si notifyOrderUpdated le mandaría el WhatsApp a este cliente. */
 export const seMandariaWhatsappActualizado = (order: Order): boolean =>
-  order.orderType !== 'PRUEBA' && !order.customer.isInternal && !!order.customer.phoneE164?.trim();
+  order.orderType !== 'PRUEBA' &&
+  !order.autoMessagesMuted &&
+  !order.customer.isInternal &&
+  !!order.customer.phoneE164?.trim();
 
 /**
  * Al editar un pedido no se manda directo: sale un cartel «¿Enviar WhatsApp?» y
@@ -837,6 +840,8 @@ export const createOrder = async (formData: NewOrderFormData): Promise<Order> =>
         orderDate: todayArgentinaDateKey(),
         orderType,
         testReason: orderType === 'PRUEBA' ? formData.testReason : undefined,
+        autoMessagesMuted:
+          orderType !== 'PRUEBA' && formData.skipConfirmationWebhook === true && formData.muteAutoMessages === true,
       },
       cliente.id,
     );

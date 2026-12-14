@@ -132,6 +132,8 @@ export interface Order {
   orderType?: OrderType;
   /** Motivo obligatorio cuando orderType = PRUEBA. */
   testReason?: string | null;
+  /** `ordenes.sin_mensajes_automaticos`: no se manda ningún WhatsApp automático de este pedido. */
+  autoMessagesMuted?: boolean;
   /** Pedido original si este es una Garantía (rehacer post-entrega). */
   originOrderId?: string | null;
   takenBy?: { id: string; name: string } | null;
@@ -431,6 +433,8 @@ export interface Program {
 export interface NewOrderFormData {
   /** Solo alta manual: si es true, no se invoca el webhook de confirmación al cliente. */
   skipConfirmationWebhook?: boolean;
+  /** Solo con skipConfirmationWebhook: tampoco mandar mensajes automáticos por el resto del pedido. */
+  muteAutoMessages?: boolean;
   /** País del pedido internacional (null/undefined = nacional). Montos en moneda local. */
   internationalCountryIso2?: import('@/lib/internacional').PaisInternacional['iso2'] | null;
   /** Tipo de pedido al crear. Default VENTA. */

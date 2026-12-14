@@ -62,6 +62,8 @@ const customerSchema = z
     }),
     /** No enviar webhook de pedido registrado (alta tardía manual). */
     skipConfirmationWebhook: z.boolean().optional(),
+    /** Con skipConfirmationWebhook: tampoco mandar mensajes automáticos por el resto del pedido. */
+    muteAutoMessages: z.boolean().optional(),
     isInternational: z.boolean().optional(),
     internationalCountryIso2: internationalCountryIso2Schema.optional().nullable(),
   })
@@ -314,6 +316,7 @@ export function NewOrderStepForm({
         ...initialData.customer,
       },
       skipConfirmationWebhook: initialData.skipConfirmationWebhook ?? false,
+      muteAutoMessages: initialData.muteAutoMessages ?? false,
       isInternational: Boolean(initialData.internationalCountryIso2),
       internationalCountryIso2: initialData.internationalCountryIso2 ?? null,
     },
@@ -375,6 +378,7 @@ export function NewOrderStepForm({
           email: initialData.customer.email ?? '',
         },
         skipConfirmationWebhook: initialData.skipConfirmationWebhook ?? false,
+        muteAutoMessages: initialData.muteAutoMessages ?? false,
         isInternational: Boolean(initialData.internationalCountryIso2),
         internationalCountryIso2: initialData.internationalCountryIso2 ?? null,
       });
@@ -384,6 +388,7 @@ export function NewOrderStepForm({
     currentStep,
     initialData.customer,
     initialData.skipConfirmationWebhook,
+    initialData.muteAutoMessages,
     initialData.internationalCountryIso2,
     initialData.orderType,
     initialData.testReason,
@@ -787,6 +792,7 @@ export function NewOrderStepForm({
             channel: 'OTRO' as const,
           },
           skipConfirmationWebhook: true,
+          muteAutoMessages: false,
           internationalCountryIso2: null,
         },
         1,
@@ -798,6 +804,10 @@ export function NewOrderStepForm({
         ...data,
         testReason: undefined,
         attachGiftToOrderId: data.orderType === 'REGALO' ? data.attachGiftToOrderId ?? null : null,
+        muteAutoMessages:
+          data.skipConfirmationWebhook === true &&
+          !(data.orderType === 'REGALO' && data.attachGiftToOrderId) &&
+          data.muteAutoMessages === true,
         internationalCountryIso2:
           data.orderType === 'VENTA' && data.isInternational ? data.internationalCountryIso2 ?? null : null,
       },
@@ -1084,13 +1094,30 @@ export function NewOrderStepForm({
           <Checkbox
             id="skipConfirmationWebhook"
             checked={!!customerForm.watch('skipConfirmationWebhook')}
-            onCheckedChange={(c) =>
-              customerForm.setValue('skipConfirmationWebhook', c === true, { shouldDirty: true })
-            }
+            onCheckedChange={(c) => {
+              customerForm.setValue('skipConfirmationWebhook', c === true, { shouldDirty: true });
+              if (c !== true) customerForm.setValue('muteAutoMessages', false, { shouldDirty: true });
+            }}
           />
-          <Label htmlFor="skipConfirmationWebhook" className="cursor-pointer text-sm font-normal leading-snug text-muted-foreground">
-            No enviar aviso de confirmación al cliente (solo este pedido). Útil si cargás un alta manual tarde y no querés que se dispare el mensaje automático.
-          </Label>
+          <div className="space-y-3">
+            <Label htmlFor="skipConfirmationWebhook" className="cursor-pointer text-sm font-normal leading-snug text-muted-foreground">
+              No enviar aviso de confirmación al cliente (solo este pedido). Útil si cargás un alta manual tarde y no querés que se dispare el mensaje automático.
+            </Label>
+            {!!customerForm.watch('skipConfirmationWebhook') && !watchedAttachId && (
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id="muteAutoMessages"
+                  checked={!!customerForm.watch('muteAutoMessages')}
+                  onCheckedChange={(c) =>
+                    customerForm.setValue('muteAutoMessages', c === true, { shouldDirty: true })
+                  }
+                />
+                <Label htmlFor="muteAutoMessages" className="cursor-pointer text-sm font-normal leading-snug text-muted-foreground">
+                  Tampoco mandar mensajes automáticos por el resto del pedido (diseño listo, pedido listo, envío, recordatorios). El cliente no recibe ningún WhatsApp automático de este pedido.
+                </Label>
+              </div>
+            )}
+          </div>
         </div>
         )}
 
