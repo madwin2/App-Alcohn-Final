@@ -14,6 +14,8 @@
 >
 > **v30 (2026-12-09): venta por WhatsApp con muestra web.** Si el pedido no web tiene `ordenes.muestra_web_id` (lo completa el trigger `trigger_ordenes_vincular_muestra_web`) y esa muestra es de los 7 días previos a la compra, el Purchase `physical_store` a Ventas WhatsApp suma `fbc` y `fbp` de `mockup_solicitudes.metadata_web`. Mismo dataset y `event_id`; sin IP ni navegador. La lectura es aparte y tolerante a errores (si falla, se manda la venta igual). Detalle en `_debug.muestra_web`. Ver [ADR-030](../13-decisions/ADR-030-venta-whatsapp-con-muestra-web.md).
 >
+> **v31 (2026-12-14): detección de anuncios de WhatsApp más completa.** (1) El lookup en `whatsapp_ad_referrals` ya no descarta los avisos sin `ctwa_clid` (~10 % de los que manda Meta): si no hay ninguno con clid, el estado queda `matched_sin_clid` y no se manda `business_messaging` (Meta lo exige), pero queda registrado el anuncio. (2) Números extranjeros: además de las variantes 549/54 se prueba el número tal cual y sin el 54 inicial (clientes cargados como 54 + número de otro país). (3) `_debug.wa_attribution` suma `message_timestamp` y `ultimo_anuncio` {source_id, message_timestamp, con_clid}: el último anuncio por el que escribió, con fecha, que usa el recuento de ventas de la web (`reportes/sql/atribucion_ventas.sql`). El envío a CTWA sigue usando el último aviso **con** clid, igual que antes.
+>
 > Las filas de abajo describen v15; donde dice "Siempre Purchase a `META_PIXEL_ID`" ahora aplica solo a órdenes no web.
 
 | | |

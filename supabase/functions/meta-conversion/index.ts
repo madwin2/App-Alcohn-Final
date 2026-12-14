@@ -205,6 +205,13 @@ const waIdCandidates = (phone: string | null | undefined): string[] => {
   if (canonical.startsWith("54") && !canonical.startsWith("549") && canonical.length >= 12) {
     variants.add(`549${canonical.slice(2)}`);
   }
+  // v31: números extranjeros. A veces el cliente queda cargado con 54 adelante de un
+  // número de otro país (p. ej. 54 + 1 301…) y en WhatsApp el wa_id es el número real.
+  const raw = String(phone ?? "").replace(/\D/g, "");
+  if (raw.length >= 8) variants.add(raw);
+  if (raw.startsWith("54") && !raw.startsWith("549") && raw.length >= 12) {
+    variants.add(raw.slice(2));
+  }
   return [...variants];
 };
 
@@ -332,8 +339,18 @@ type WaAdReferral = {
 };
 
 type AttrLookupResult = {
+  /** Último aviso de anuncio CON ctwa_clid (el único que sirve para Meta). */
   referral: WaAdReferral | null;
-  status: "matched" | "not_found" | "skipped_no_config" | "skipped_no_phone" | "error" | "timeout";
+  /** Último aviso de anuncio, tenga o no ctwa_clid (para nuestra medición). */
+  latest?: WaAdReferral | null;
+  status:
+    | "matched"
+    | "matched_sin_clid"
+    | "not_found"
+    | "skipped_no_config"
+    | "skipped_no_phone"
+    | "error"
+    | "timeout";
   error?: string;
   wa_id_tried?: string[];
 };
@@ -427,9 +444,11 @@ const lookupWhatsappAdReferral = async (
         "id, wa_id, ctwa_clid, source_url, source_id, source_type, phone_number_id, waba_id, message_timestamp, created_at",
       )
       .in("wa_id", candidates)
-      .not("ctwa_clid", "is", null)
+      // v31: también los avisos sin ctwa_clid (~10 % de los que manda Meta). Para
+      // Meta (business_messaging) solo sirve el que trae clid; para nuestra
+      // medición alcanza con saber de qué anuncio vino (source_id).
       .order("created_at", { ascending: false })
-      .limit(5);
+      .limit(10);
 
     const { data, error } = await withTimeout(
       Promise.resolve(query),
@@ -446,17 +465,23 @@ const lookupWhatsappAdReferral = async (
       };
     }
 
-    const rows = (data ?? []).filter(
-      (row): row is WaAdReferral =>
-        Boolean(row && typeof row.ctwa_clid === "string" && row.ctwa_clid.trim()),
+    const all = ((data ?? []) as WaAdReferral[]).filter(Boolean);
+    all.sort((a, b) => referralSortKey(b) - referralSortKey(a));
+    const latest = all[0] ?? null;
+    const rows = all.filter((row) =>
+      typeof row.ctwa_clid === "string" && row.ctwa_clid.trim()
     );
 
     if (!rows.length) {
-      return { referral: null, status: "not_found", wa_id_tried: candidates };
+      return {
+        referral: null,
+        latest,
+        status: latest ? "matched_sin_clid" : "not_found",
+        wa_id_tried: candidates,
+      };
     }
 
-    rows.sort((a, b) => referralSortKey(b) - referralSortKey(a));
-    return { referral: rows[0], status: "matched", wa_id_tried: candidates };
+    return { referral: rows[0], latest, status: "matched", wa_id_tried: candidates };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "unknown";
     if (message === "attr_lookup_timeout") {
@@ -919,6 +944,18 @@ Deno.serve(async (req: Request) => {
           source_type: referral?.source_type ?? null,
           phone_number_id: referral?.phone_number_id ?? null,
           waba_id: referral?.waba_id ?? null,
+          message_timestamp: referral?.message_timestamp ?? referral?.created_at ?? null,
+          // v31: último anuncio por el que escribió, tenga o no ctwa_clid.
+          // Es el que usa el recuento de ventas (reportes/sql/atribucion_ventas.sql).
+          ultimo_anuncio: attrLookup.latest
+            ? {
+              source_id: attrLookup.latest.source_id ?? null,
+              message_timestamp: attrLookup.latest.message_timestamp ??
+                attrLookup.latest.created_at ?? null,
+              con_clid: Boolean(attrLookup.latest.ctwa_clid),
+              wa_id: attrLookup.latest.wa_id ?? null,
+            }
+            : null,
         },
       },
     };
