@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Crosshair, Loader2, Maximize, Minus, Plus, Scan } from 'lucide-react';
-import { validatePreparation, type PreparationDocument, type StampPlacement } from '@/lib/programas/preparation';
+import { PREPARATION_RULES, validatePreparation, type PreparationDocument, type StampPlacement } from '@/lib/programas/preparation';
 import { addStamp, columnStamps, moveStamp, placementOptions, type MesaSource } from '@/lib/programas/mesa';
 import { buildFixture, FIXTURE, type FixtureModel, type Rect } from '@/lib/programas/fixture';
 import { useArtwork } from '@/components/programas/Preparation/StampArtwork';
@@ -224,9 +224,18 @@ function StampFace({ stamp, view, fixture, selected, bad, warn, tailWarn = false
       {wants && !relief ? <span className="absolute inset-0 flex items-center justify-center text-[10px] text-zinc-400" role="status">{error ? 'Sin simulación' : '…'}</span> : null}
       <div className={cn('pointer-events-none absolute inset-0 rounded-[2px]',
         isNew && 'bg-white/[0.08] outline-dashed outline-white/80',
-        selected && 'outline outline-white', bad && 'bg-red-500/20 outline outline-red-400',
-        !bad && !selected && tailWarn && 'bg-amber-300/10 outline outline-amber-300')}
-        style={{ outlineWidth: (selected || bad || isNew || tailWarn ? 2 : 1) * Math.min(1, unit), outlineOffset: selected ? unit : 0 }} />
+        selected && 'outline outline-white', bad && 'bg-red-500/20 outline outline-red-400')}
+        style={{ outlineWidth: (selected || bad || isNew ? 2 : 1) * Math.min(1, unit), outlineOffset: selected ? unit : 0 }} />
+      {tailWarn && !bad ? (
+        // Detalle al final de la planchuela: dónde iría el corte, que ya no entra (aviso, POL-097).
+        <div className="pointer-events-auto absolute left-0 right-0 flex flex-col items-center"
+          title="Entra el diseño, pero no queda lugar para el corte y el acabado del final"
+          style={{ top: h + PREPARATION_RULES.cutBelowDesignMm * S }}>
+          <div className="w-full border-t border-dashed border-amber-300/80" style={{ borderTopWidth: Math.max(1, unit) }} />
+          <span className="mt-px whitespace-nowrap rounded bg-black/70 font-medium text-amber-300"
+            style={{ fontSize: 9 * unit, lineHeight: `${12 * unit}px`, padding: `0 ${3 * unit}px` }}>sin lugar para el corte</span>
+        </div>
+      ) : null}
       {showZones && zones ? <ZoneOverlay data={zones} view={view} landscape={landscape} alreadyMachined={!!stamp.vectorSvg && !!stamp.vectorAlreadyMachined}
         w={w} h={h} pad={pad} unit={unit} /> : null}
       {showZones && zones && (zones.counts.alta || zones.counts.media) ? (
@@ -245,8 +254,7 @@ function StampFace({ stamp, view, fixture, selected, bad, warn, tailWarn = false
           sin 0,2
         </span>
       ) : null}
-      {warn || tailWarn ? <span className="absolute rounded-full bg-amber-300"
-        title={[warn ? 'Revisar la fresa' : '', tailWarn ? 'Entra el diseño, pero no queda lugar para el corte y el acabado del final' : ''].filter(Boolean).join(' · ')}
+      {warn ? <span className="absolute rounded-full bg-amber-300" title="Revisar la fresa"
         style={{ width: 9 * unit, height: 9 * unit, right: -4 * unit, top: -4 * unit, boxShadow: `0 0 0 ${2 * unit}px black` }} /> : null}
     </div>
   );
