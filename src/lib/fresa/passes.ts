@@ -73,6 +73,35 @@ export function fineGainRegion(white: Paths64, primary: FresaProfile, fine: Fres
   return opening(gain, Math.round(0.01 * UM));
 }
 
+/**
+ * Letras de la misma palabra que el armado de renglones dejó afuera (por
+ * ejemplo, mayúsculas más altas que el resto: la M de «María»). Se suma una
+ * pieza si está pegada a otra elegida, apoyada en la misma línea de base, con
+ * un alto parecido y a distancia de letra (no de palabra). Repite hasta que no
+ * entra ninguna más. Los dibujos grandes o los marcos no califican.
+ */
+function addWordNeighbors(boxes: { minX: number; minY: number; maxX: number; maxY: number }[], selected: Set<number>, words: number[][]) {
+  // Solo crece desde letras: piezas que el armado reconoció en una palabra de 2 o más.
+  const letters = new Set(words.filter((w) => w.length > 1).flat());
+  let grew = true;
+  while (grew) {
+    grew = false;
+    boxes.forEach((p, i) => {
+      if (selected.has(i)) return;
+      const hp = p.maxY - p.minY;
+      for (const j of selected) {
+        if (!letters.has(j)) continue;
+        const q = boxes[j], hq = q.maxY - q.minY;
+        const h = Math.min(hp, hq);
+        if (!(h > 0) || Math.max(hp, hq) > 1.6 * h) continue;
+        const sameBase = Math.abs(p.maxY - q.maxY) <= 0.12 * Math.max(hp, hq);
+        const gap = Math.max(p.minX - q.maxX, q.minX - p.maxX);
+        if (sameBase && gap <= 0.25 * h) { selected.add(i); letters.add(i); grew = true; return; }
+      }
+    });
+  }
+}
+
 /** Zonas de repaso y las piezas negras que las bordean (las que se seleccionan). */
 export function repasoSelection(black: Paths64, white: Paths64, primary: FresaProfile, fine: FresaProfile,
   options: FresaAnalysisOptions, minGainMm = REPASO_MIN_GAIN_MM): PassesOutput['repaso'] {
@@ -99,9 +128,11 @@ export function repasoSelection(black: Paths64, white: Paths64, primary: FresaPr
   // de una palabra deja la marca despareja. Si una letra de la palabra lleva
   // repaso, lo llevan todas.
   if (selected.size) {
-    for (const word of layoutWords(buildLayout(black))) {
+    const words = layoutWords(buildLayout(black));
+    for (const word of words) {
       if (word.some((id) => selected.has(id))) word.forEach((id) => selected.add(id));
     }
+    addWordNeighbors(pieces.map((p) => p.bounds), selected, words);
   }
   return { zones, minGainMm, pieces: pieces.map((p, i) => ({ id: i, bounds: boundsMm(p.paths), selected: selected.has(i) })) };
 }

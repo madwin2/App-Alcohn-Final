@@ -48,3 +48,16 @@ describe('piezas de repaso en el marco del gadget', () => {
     expect(isPreparationDocument(doc)).toBe(false);
   });
 });
+
+describe('palabras enteras en el repaso', () => {
+  it('La María (Toro): la M mayúscula entra con el resto de la palabra; el dibujo de al lado no', () => {
+    const svg = readFileSync('src/lib/fresa/__fixtures__/la-maria-toro.svg', 'utf8');
+    const result = runPasses(parseSvgShapes(svg).shapes, 50 / 946.303652, FRESA_FINA, 'CLASICO', DEFAULT_ANALYSIS_OPTIONS);
+    const at = (minX: number, minY: number) => result.repaso.pieces.find((p) => Math.abs(p.bounds.minX - minX) < 0.2 && Math.abs(p.bounds.minY - minY) < 0.2);
+    // M de «María» (68,7 × 38,8 mm) y la a que le sigue.
+    expect(at(68.7, 38.8)?.selected).toBe(true);
+    expect(at(80.0, 40.7)?.selected).toBe(true);
+    // La forma grande junto al toro (58,2 × 2,5 mm) no es una letra.
+    expect(at(58.2, 2.5)?.selected).toBe(false);
+  });
+});

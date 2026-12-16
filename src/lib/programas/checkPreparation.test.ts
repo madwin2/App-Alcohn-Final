@@ -48,3 +48,20 @@ describe('repaso elegido a mano', () => {
     expect(toggleManualPiece(s, b, [b], hash, 1)).toMatchObject({ needsFine: false, outcome: 'sin_repaso' });
   });
 });
+
+describe('repaso a mano y cambio de medida', () => {
+  it('si cambia la medida, se rechequea pero se conserva lo elegido a mano', async () => {
+    const { toggleManualPiece } = await import('./repasoPieces');
+    const { preparationFingerprint } = await import('./preparation');
+    const doc = await checkPreparation(createPreparation('p', 'C', sources.slice(0, 1)));
+    const s = doc.stamps[0];
+    const piece = { x0: 0.1, y0: 0.1, x1: 0.4, y1: 0.3 };
+    const fine = toggleManualPiece(s, piece, [], preparationFingerprint(`<svg data-src="${s.sourceUrl}"/>`), s.fine!.analysisVersion!);
+    // Como hace la mesa al cambiar la medida: se borra el análisis, quedan las partes.
+    const resized = { ...s, heightMm: s.heightMm + 3, fine: { ...fine, analysisVersion: undefined, inputHash: '', outcome: 'sin_analisis' } };
+    chequearSvg.mockClear();
+    const saved = await checkPreparation({ ...doc, stamps: [resized] });
+    expect(chequearSvg).toHaveBeenCalledTimes(1);
+    expect(saved.stamps[0].fine).toMatchObject({ manual: true, needsFine: true, pieces: [piece], heightMm: resized.heightMm });
+  });
+});

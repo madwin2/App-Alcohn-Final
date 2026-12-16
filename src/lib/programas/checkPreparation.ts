@@ -32,12 +32,17 @@ export async function checkPreparation(document: PreparationDocument, observatio
       // Piezas que necesitan la 0,2, en el marco donde el gadget ubica el diseño
       // (el observado de Aspire ya viene espejado y girado).
       const machined = s.vectorSvg ? !!s.vectorAlreadyMachined : !!observedSvg;
-      const pieces = placedRepasoPieces(report.passes.repaso.pieces, machined);
+      // Elegido a mano: se respeta tal cual (las partes van en proporción al sello,
+      // así que siguen valiendo si cambia la medida). Si no, lo que eligió el chequeo.
+      const manual = s.fine?.mode === 'auto' && s.fine.manual ? s.fine.pieces ?? [] : null;
+      const pieces = manual ?? placedRepasoPieces(report.passes.repaso.pieces, machined);
       // La 0,2 hace falta solo si saca algo que se note. Lo que tampoco ella
       // resuelve es del diseño: repasar el sello entero no lo arregla.
-      const needsFine = report.passes.outcome === 'sin_receta' || report.passes.repaso.zones.length > 0;
+      const needsFine = manual ? manual.length > 0 : report.passes.outcome === 'sin_receta' || report.passes.repaso.zones.length > 0;
       stamps.push({ ...s, fine: { ...base, needsFine, inputHash: preparationFingerprint(svg),
-        geometryHash: observedSvg ? actual?.geometryHash : undefined, outcome: report.passes.outcome, ...(pieces.length ? { pieces } : {}) } });
+        geometryHash: observedSvg ? actual?.geometryHash : undefined,
+        outcome: manual ? (manual.length ? 'repaso_sugerido' : 'sin_repaso') : report.passes.outcome,
+        ...(pieces.length ? { pieces } : {}), ...(manual ? { manual: true } : {}) } });
     } catch {
       stamps.push({ ...s, fine: { ...base, needsFine: true, inputHash: '', outcome: 'sin_analisis' } });
     }

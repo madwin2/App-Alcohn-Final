@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRepasoCandidates } from './useRepasoCandidates';
-import { toggleManualPiece } from '@/lib/programas/repasoPieces';
+import { sameFinePiece, toggleManualPiece } from '@/lib/programas/repasoPieces';
 import { FRESA_ANALYSIS_VERSION } from '@/lib/fresa/config';
 import { Archive, CalendarDays, ChevronDown, Keyboard, LayoutGrid, Lock, Magnet, MoreHorizontal, Plus, Redo2, ScanSearch, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react';
 import { FresaCheckDialog } from '@/components/fresa/FresaCheckDialog';
@@ -474,8 +474,9 @@ export function MesaArmado({
                   picking={pickStamp && candidates ? { instanceId: pickStamp.instanceId, pieces: candidates.pieces } : null}
                   onTogglePiece={(piece) => {
                     if (!pickStamp || !candidates) return;
-                    // Partir de lo elegido si es de este mismo análisis; si no, de cero.
-                    const current = pickStamp.fine?.mode === 'auto' && pickStamp.fine.inputHash === candidates.inputHash ? pickStamp.fine.pieces ?? [] : [];
+                    // Parte de lo que ya pasa la 0,2 (elegido a mano o por el chequeo): se puede sumar y sacar.
+                    const current = pickStamp.fine?.mode === 'auto'
+                      ? (pickStamp.fine.pieces ?? []).filter((q) => candidates.pieces.some((c) => sameFinePiece(c, q))) : [];
                     patch(pickStamp.instanceId, { fine: toggleManualPiece(pickStamp, piece, current, candidates.inputHash, FRESA_ANALYSIS_VERSION) });
                   }}
                   onSelect={(id) => { if (!fill) setSelectedId(id); }}

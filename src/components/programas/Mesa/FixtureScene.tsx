@@ -155,7 +155,10 @@ function repasoBoxes(stamp: StampPlacement): { x0: number; y0: number; x1: numbe
   if (!fine || stamp.excluded) return [];
   const all = [{ x0: 0, y0: 0, x1: 1, y1: 1 }];
   if (fine.mode === 'whole') return all;
-  if (fine.mode !== 'auto' || !fine.analysisVersion) return [];
+  if (fine.mode !== 'auto') return [];
+  // Elegido a mano: vale aunque falte el chequeo (por ejemplo, recién cambiada la medida).
+  if (fine.manual) return (fine.pieces ?? []).map((p) => toMesaFrame(stamp, p));
+  if (!fine.analysisVersion) return [];
   if (!fine.pieces?.length) return fine.needsFine && fine.outcome !== 'sin_repaso' ? all : [];
   return fine.pieces.map((p) => toMesaFrame(stamp, p));
 }
