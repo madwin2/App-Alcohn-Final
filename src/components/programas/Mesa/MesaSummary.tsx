@@ -74,8 +74,11 @@ export function MesaSummary({ doc, readOnly, warnings, info = {}, today, piezas,
                     <span className={cn('absolute top-0.5 size-4 rounded-full bg-zinc-950 transition-[left]', c.available ? 'left-[18px]' : 'left-0.5')} />
                   </button>
                 </div>
-                <div className="ml-11 h-1 rounded-full bg-white/[0.07]">
-                  <div className={cn('h-full rounded-full transition-[width] duration-500', c.available ? 'bg-white/60' : 'bg-transparent')} style={{ width: `${pct}%` }} />
+                <div className="ml-11 flex items-center gap-2">
+                  <div className="h-2 flex-1 rounded-full bg-white/[0.1]">
+                    <div className={cn('h-full rounded-full transition-[width] duration-500', !c.available ? 'bg-transparent' : pct >= 90 ? 'bg-amber-300' : 'bg-white/80')} style={{ width: `${pct}%` }} />
+                  </div>
+                  {c.available && u ? <span className="w-[5.5rem] shrink-0 text-right text-[11px] tabular-nums text-zinc-500">{Math.round(u.totalMm - u.freeMm)} de {Math.round(u.totalMm)} mm</span> : null}
                 </div>
                 {showPiezas && c.available ? <PiezasHint largos={piezas?.[c.nominalMm]} needMm={needMm(c.id)} /> : null}
               </li>
@@ -88,19 +91,30 @@ export function MesaSummary({ doc, readOnly, warnings, info = {}, today, piezas,
         <div className="space-y-2">
           <Label>sellos</Label>
           <ul className="space-y-0.5">
-            {cols.flatMap((c) => columnStamps(doc, c.id).map((s, i) => (
+            {cols.flatMap((c) => {
+              const row = columnStamps(doc, c.id);
+              if (!row.length) return [];
+              return [
+                // Un encabezado por planchuela: se ve de un vistazo qué va en cada una.
+                <li key={`h-${c.id}`} className="flex items-baseline gap-2 border-b border-white/[0.08] px-2 pb-1 pt-2.5 text-[12px] text-zinc-400 first:pt-0">
+                  <span className="font-semibold tabular-nums text-foreground">{c.nominalMm}</span>
+                  <span>{row.length} {row.length === 1 ? 'sello' : 'sellos'}</span>
+                </li>,
+                ...row.map((s, i) => (
               <li key={s.instanceId}>
                 <button type="button" onClick={() => onPick(s.instanceId)}
                   className={cn(FOCUS, 'flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-[13px] hover:bg-white/[0.05]')}>
-                  <span className="w-12 shrink-0 text-[12px] tabular-nums text-zinc-500">{c.nominalMm} · {i + 1}</span>
+                  <span className="w-5 shrink-0 text-[12px] tabular-nums text-zinc-500">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate">{s.name}</span>
                   {info[s.selloId]?.notes?.trim() ? <StickyNote className="size-3.5 shrink-0 text-sky-300" aria-label="Tiene nota del pedido" /> : null}
                   {(() => { const due = info[s.selloId] ? dueText(info[s.selloId], today) : null; return due?.urgent ? <span className="shrink-0 text-[11px] text-red-300" title={due.text}>{due.text.replace('prioritario · ', '')}</span> : null; })()}
                   {warnings.has(s.instanceId) ? <Dot tone="warning" /> : null}
-                  <span className="text-[12px] tabular-nums text-zinc-500">{s.widthMm}×{s.heightMm}</span>
+                  <span className="text-[12px] tabular-nums text-zinc-500">{Number(s.widthMm.toFixed(1))}×{Number(s.heightMm.toFixed(1))}</span>
                 </button>
               </li>
-            )))}
+                )),
+              ];
+            })}
           </ul>
         </div>
       ) : (

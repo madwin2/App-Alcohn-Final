@@ -143,9 +143,28 @@ function ZoneOverlay({ data, view, landscape, alreadyMachined, w, h, pad, unit }
   );
 }
 
+/**
+ * Partes del sello que pasa la 0,1, en el marco de la mesa (0 a 1 de la caja,
+ * arriba a la izquierda). Las piezas se guardan en el marco del gadget, que es
+ * el de la mesa espejado en X salvo lo ya mecanizado de Aspire. Repaso completo
+ * = todo el sello; sin repaso = nada; automático sin piezas = según el chequeo.
+ */
+function repasoBoxes(stamp: StampPlacement): { x0: number; y0: number; x1: number; y1: number }[] {
+  const fine = stamp.fine;
+  if (!fine || stamp.excluded) return [];
+  const all = [{ x0: 0, y0: 0, x1: 1, y1: 1 }];
+  if (fine.mode === 'whole') return all;
+  if (fine.mode !== 'auto' || !fine.analysisVersion) return [];
+  if (!fine.pieces?.length) return fine.needsFine && fine.outcome !== 'sin_repaso' ? all : [];
+  const machined = !!stamp.vectorSvg && !!stamp.vectorAlreadyMachined;
+  return fine.pieces.map((p) => machined ? p : { x0: 1 - p.x1, y0: p.y0, x1: 1 - p.x0, y1: p.y1 });
+}
+
 /** Ambas vistas inclinadas usan la misma superficie y proyección, con distinto material. */
-function StampFace({ stamp, view, fixture, selected, bad, warn, isNew, reliefPad, visible, unit, showZones, onRelief, onZones }: {
+function StampFace({ stamp, view, fixture, selected, bad, warn, tailWarn = false, isNew, reliefPad, visible, unit, showZones, onRelief, onZones }: {
   stamp: StampPlacement; view: SceneView; fixture: FixtureModel; selected: boolean; bad: boolean; warn: boolean;
+  /** Entra el diseño pero no la cola de corte y acabado (aviso, POL-097). */
+  tailWarn?: boolean;
   /** Sello que sumaría «Llenar solo» (vista previa). */
   isNew: boolean;
   /** Margen (mm) alrededor del recuadro para ver la isla y el desbaste exterior. */
@@ -174,6 +193,7 @@ function StampFace({ stamp, view, fixture, selected, bad, warn, isNew, reliefPad
   const landscape = !!art?.landscape;
   // La caja es la medida de fabricación del vector: el dibujo va de borde a borde, sin margen.
   const pad = 0;
+  const fineBoxes = view === '2d' && art ? repasoBoxes(stamp) : [];
   return (
     <div className="absolute" style={{ left: x0 * S, top: y0 * S, width: w, height: h }}>
       {view === '2d' && art ? (
@@ -185,14 +205,28 @@ function StampFace({ stamp, view, fixture, selected, bad, warn, isNew, reliefPad
             filter: 'invert(1)',
           }} />
       ) : null}
+      {art ? fineBoxes.map((b, i) => (
+        // Lo que pasa la 0,1 (configurada 0,2), en celeste: el mismo dibujo, recortado a cada pieza.
+        <div key={i} className="pointer-events-none absolute overflow-hidden" style={{ left: b.x0 * w, top: b.y0 * h, width: (b.x1 - b.x0) * w, height: (b.y1 - b.y0) * h }}>
+          <div className="absolute" style={{ left: -b.x0 * w, top: -b.y0 * h, width: w, height: h }}>
+            <div className="absolute left-1/2 top-1/2 bg-sky-300" style={{
+              width: (landscape ? h : w) - pad * 2, height: (landscape ? w : h) - pad * 2,
+              transform: `translate(-50%, -50%)${landscape ? ' rotate(90deg)' : ''}`,
+              WebkitMaskImage: `url("${art.uri}")`, maskImage: `url("${art.uri}")`,
+              WebkitMaskSize: '100% 100%', maskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+            }} />
+          </div>
+        </div>
+      )) : null}
       {wants && relief ? <img src={view === '3d' ? relief.lineHref : relief.bronzeHref} alt={`Relieve estimado de ${stamp.name}`} draggable={false}
         className="pointer-events-none absolute max-w-none"
         style={{ left: relief.leftMm * S, top: relief.topMm * S, width: relief.widthMm * S, height: relief.heightMm * S }} /> : null}
       {wants && !relief ? <span className="absolute inset-0 flex items-center justify-center text-[10px] text-zinc-400" role="status">{error ? 'Sin simulación' : '…'}</span> : null}
       <div className={cn('pointer-events-none absolute inset-0 rounded-[2px]',
         isNew && 'bg-white/[0.08] outline-dashed outline-white/80',
-        selected && 'outline outline-white', bad && 'bg-red-500/20 outline outline-red-400')}
-        style={{ outlineWidth: (selected || bad || isNew ? 2 : 1) * Math.min(1, unit), outlineOffset: selected ? unit : 0 }} />
+        selected && 'outline outline-white', bad && 'bg-red-500/20 outline outline-red-400',
+        !bad && !selected && tailWarn && 'bg-amber-300/10 outline outline-amber-300')}
+        style={{ outlineWidth: (selected || bad || isNew || tailWarn ? 2 : 1) * Math.min(1, unit), outlineOffset: selected ? unit : 0 }} />
       {showZones && zones ? <ZoneOverlay data={zones} view={view} landscape={landscape} alreadyMachined={!!stamp.vectorSvg && !!stamp.vectorAlreadyMachined}
         w={w} h={h} pad={pad} unit={unit} /> : null}
       {showZones && zones && (zones.counts.alta || zones.counts.media) ? (
@@ -211,7 +245,8 @@ function StampFace({ stamp, view, fixture, selected, bad, warn, isNew, reliefPad
           sin 0,2
         </span>
       ) : null}
-      {warn ? <span className="absolute rounded-full bg-amber-300" title="Revisar la fresa"
+      {warn || tailWarn ? <span className="absolute rounded-full bg-amber-300"
+        title={[warn ? 'Revisar la fresa' : '', tailWarn ? 'Entra el diseño, pero no queda lugar para el corte y el acabado del final' : ''].filter(Boolean).join(' · ')}
         style={{ width: 9 * unit, height: 9 * unit, right: -4 * unit, top: -4 * unit, boxShadow: `0 0 0 ${2 * unit}px black` }} /> : null}
     </div>
   );
@@ -293,7 +328,10 @@ export function FixtureScene({ doc, view, selectedId, dragging, candidate, readO
   const userMoved = useRef(false);
   const fit = Math.max(0.01, Math.min((vp.w || 800) / ((W + 24) * S), (vp.h || 600) / ((H + 40) * S)));
   const scale = fit * cam.zoom;
-  const invalid = useMemo(() => new Set(validatePreparation(doc).filter((i) => LAYOUT_CODES.includes(i.code)).map((i) => i.instanceId)), [doc]);
+  // Rojo solo lo que frena; un aviso (p. ej. sin lugar para la cola de corte, POL-097) va en amarillo.
+  const layout = useMemo(() => validatePreparation(doc).filter((i) => LAYOUT_CODES.includes(i.code)), [doc]);
+  const invalid = useMemo(() => new Set(layout.filter((i) => i.severity === 'error').map((i) => i.instanceId)), [layout]);
+  const layoutWarn = useMemo(() => new Set(layout.filter((i) => i.severity !== 'error').map((i) => i.instanceId)), [layout]);
   const fontPx = (px: number) => px / scale;
 
   /**
@@ -634,7 +672,7 @@ export function FixtureScene({ doc, view, selectedId, dragging, candidate, readO
                         title={`${s.name} · ${s.widthMm}×${s.heightMm} mm · ${s.recipe}`}>
                         <div className="absolute" style={{ left: -left, top: -top }}>
                           <StampFace stamp={local} view={view} fixture={{ ...fixture, offsetX: 0 }} selected={s.instanceId === selectedId}
-                            bad={invalid.has(s.instanceId)} warn={warnings.has(s.instanceId)} isNew={!!highlightIds?.has(s.instanceId)} reliefPad={pad}
+                            bad={invalid.has(s.instanceId)} warn={warnings.has(s.instanceId)} tailWarn={layoutWarn.has(s.instanceId)} isNew={!!highlightIds?.has(s.instanceId)} reliefPad={pad}
                             visible={seen.has(s.instanceId)} unit={1 / scale} onRelief={onRelief} showZones={showZones} onZones={onZones} />
                         </div>
                       </div>
