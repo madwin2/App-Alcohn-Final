@@ -71,7 +71,7 @@ local SCALE_TOLERANCE = 0.02
 local SCALE_MIN_SANE = 0.2
 local SCALE_MAX_SANE = 5.0
 
-local GADGET_VERSION = "3.2.0"
+local GADGET_VERSION = "3.2.1"
 local ACTIVE_PREPARATION_REVISION = nil
 -- URL de la Edge Function programa-sync (editar si cambia el proyecto Supabase).
 local SYNC_URL = "https://dgbyrejfcqearevvzdmf.supabase.co/functions/v1/programa-sync"

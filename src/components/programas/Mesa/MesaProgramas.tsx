@@ -194,7 +194,10 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
     // El archivo vale para la revisión si se subió después de guardarla y Aspire la sincronizó.
     const filed = !!r && r.syncedRevision === r.revision && !!p.archivoAspireSubidoAt && !!r.updatedAt && p.archivoAspireSubidoAt >= r.updatedAt;
     return [{ ...base, doc: l.draft, savedRevision: r?.revision ?? null, savedDoc: r?.document ?? null,
-      syncedRevision: r?.syncedRevision ?? null, fileRevision: filed ? r!.revision : null, locked, legacy: false }];
+      syncedRevision: r?.syncedRevision ?? null, fileRevision: filed ? r!.revision : null, locked, legacy: false,
+      // Aspire devolvió esta revisión con errores (p. ej. un sello que dejó afuera): la mesa lo muestra.
+      aspireIssues: r?.observation && r.observation.revision === r.revision && r.syncedRevision !== r.revision
+        ? r.observation.issues.filter((i) => i.severity === 'error') : [] }];
   }), [mesaPrograms, loaded, fromHistory]);
 
   const setDraft = (id: string, draft: PreparationDocument) => setLoaded((l) => l[id] ? { ...l, [id]: { ...l[id], draft } } : l);

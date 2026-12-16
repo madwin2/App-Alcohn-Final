@@ -15,11 +15,11 @@ const block = `${start}\nlocal PreparationSync = (function()\nlocal EXECUTION_RU
 for (const machine of ['Chica', 'Grande', 'XL']) {
   const path = new URL(`aspire-gadgets/ArmarPrograma_${machine}.lua`, root);
   let text = await readFile(path, 'utf8');
-  text = text.replace(/local GADGET_VERSION = "[^"]+"/, 'local GADGET_VERSION = "3.2.0"');
+  text = text.replace(/local GADGET_VERSION = "[^"]+"/, 'local GADGET_VERSION = "3.2.1"');
   text = text.replace(/gadget_protocol=\d+/g, `gadget_protocol=${rules.protocol}`);
   if (text.includes(start)) text = text.slice(0, text.indexOf(start)) + block + text.slice(text.indexOf(end) + end.length).replace(/^\r?\n/, '');
   else text = text.replace('function main()', block + '\nfunction main()');
-  if (!text.includes('local ACTIVE_PREPARATION_REVISION')) text = text.replace(/local GADGET_VERSION = "[^"]+"/, 'local GADGET_VERSION = "3.2.0"\nlocal ACTIVE_PREPARATION_REVISION = nil');
+  if (!text.includes('local ACTIVE_PREPARATION_REVISION')) text = text.replace(/local GADGET_VERSION = "[^"]+"/, 'local GADGET_VERSION = "3.2.1"\nlocal ACTIVE_PREPARATION_REVISION = nil');
   text = text.replace('?accion=paquete&programa_id=', `?accion=paquete&gadget_protocol=${rules.protocol}&programa_id=`);
   if (!text.includes('jsonPayload = jsonPayload:gsub')) text = text.replace('local function postJson(url, jsonPayload)', `local function postJson(url, jsonPayload)
   if ACTIVE_PREPARATION_REVISION then

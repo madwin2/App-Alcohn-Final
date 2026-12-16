@@ -7,7 +7,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { fetchSvgText } from '@/lib/fresa/useFresaReport';
-import { type PreparationDocument, type PreparationMachine, type Recipe, type StampPlacement } from '@/lib/programas/preparation';
+import { type PreparationDocument, type PreparationIssue, type PreparationMachine, type Recipe, type StampPlacement } from '@/lib/programas/preparation';
 import {
   addStamp, columnStamps, fillFromQueue, fitsMachine, mesaChecks, mesaProgress, moveStamp, moveToNeighbor, queueSection, removeStamp,
   resizeStamp, sendToEnd, shiftStamp, updateStampGeometry, type AddResult, type MesaSource, type StampInfo,
@@ -37,6 +37,8 @@ export interface MesaProgram {
   locked?: boolean;
   /** Va con el gadget anterior (G/XL, o una Chica que ya fue a Aspire sin preparación). */
   legacy?: boolean;
+  /** Errores que informó Aspire para la revisión guardada (no quedó sincronizada). */
+  aspireIssues?: PreparationIssue[];
   /** Cantidad real de sellos, para cuando el documento no está cargado todavía. */
   stampCount?: number;
   /** Marcado como fabricado (queda en solo lectura). */
@@ -176,8 +178,19 @@ export function MesaArmado({
   }, [queue, doc, machinesFor, machine]);
   const dirty = !!program && isDirty(program);
   const legacy = program?.legacy ?? legacyAspire;
-  const groups = useMemo(() => doc ? mesaChecks(doc, undefined, { legacy }) : [], [doc, legacy]);
-  const progress = useMemo(() => doc && program ? mesaProgress(doc, { savedRevision: program.savedRevision, dirty, syncedRevision: program.syncedRevision, fileRevision: program.fileRevision }, undefined, { legacy }) : null, [doc, program, dirty, legacy]);
+  // Lo que Aspire no pudo armar en la revisión guardada: se muestra y frena, con el motivo.
+  const aspireIssues = useMemo(() => !dirty ? program?.aspireIssues ?? [] : [], [program, dirty]);
+  const groups = useMemo(() => {
+    const base = doc ? mesaChecks(doc, undefined, { legacy }) : [];
+    return aspireIssues.length ? [...base, { id: 'aspire', label: 'Resultado de Aspire', state: 'error' as const, items: aspireIssues }] : base;
+  }, [doc, legacy, aspireIssues]);
+  const progress = useMemo(() => {
+    const p = doc && program ? mesaProgress(doc, { savedRevision: program.savedRevision, dirty, syncedRevision: program.syncedRevision, fileRevision: program.fileRevision }, undefined, { legacy }) : null;
+    if (!p || p.done.aspire || !aspireIssues.length) return p;
+    const named = aspireIssues.filter((i) => i.instanceId).map((i) => i.message);
+    return { ...p, blocking: `Aspire no armó todo: ${(named.length ? named : aspireIssues.map((i) => i.message)).join(' · ')}` };
+  }, [doc, program, dirty, legacy, aspireIssues]);
+  const aspireBad = useMemo(() => new Set(aspireIssues.map((i) => i.instanceId ?? '').filter(Boolean)), [aspireIssues]);
   const warnings = useMemo(() => new Set(groups.flatMap((g) => g.id === 'fresa' ? g.items.map((i) => i.instanceId ?? '') : [])), [groups]);
   const selected = doc?.stamps.find((s) => s.instanceId === selectedId) ?? null;
   const waitingSince = program ? waiting[program.id] ?? null : null;
@@ -450,7 +463,7 @@ export function MesaArmado({
             <Panel label="Planchuelas" className="relative flex min-h-[60vh] flex-col p-3 lg:min-h-0">
               <div className="min-h-0 flex-1" data-mesa-canvas>
                 <FixtureScene doc={shownDoc!} view={view} camera={camera} selectedId={selectedId} dragging={dragging} candidate={dragging ? null : hovered}
-                  readOnly={readOnly || !!fill} warnings={warnings} highlightIds={highlight} showZones={zonesOn}
+                  readOnly={readOnly || !!fill} warnings={warnings} extraInvalid={aspireBad} highlightIds={highlight} showZones={zonesOn}
                   onSelect={(id) => { if (!fill) setSelectedId(id); }}
                   onDrop={(id, columnId, topY) => { const s = queue.find((q) => q.id === id); if (s) apply(addStamp(doc, s, { columnId, topY }), { ok: `${s.designName} sumado` }); }}
                   onMove={(id, columnId, topY) => apply(moveStamp(doc, id, columnId, topY))}

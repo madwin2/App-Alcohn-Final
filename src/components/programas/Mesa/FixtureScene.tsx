@@ -280,7 +280,7 @@ const TRANSITION = 'transform 900ms cubic-bezier(0.22, 0.8, 0.2, 1)';
  * planchuelas paradas y los sellos encima. 2D lineal, 3D isométrica y 3D de
  * mecanizado, con transición continua de cámara.
  */
-export function FixtureScene({ doc, view, selectedId, dragging, candidate, readOnly, warnings, highlightIds, showZones, camera, toolbar, onSelect, onDrop, onMove, onContextMenu, onHint }: {
+export function FixtureScene({ doc, view, selectedId, dragging, candidate, readOnly, warnings, extraInvalid, highlightIds, showZones, camera, toolbar, onSelect, onDrop, onMove, onContextMenu, onHint }: {
   doc: PreparationDocument;
   view: SceneView;
   selectedId: string | null;
@@ -289,6 +289,8 @@ export function FixtureScene({ doc, view, selectedId, dragging, candidate, readO
   candidate: MesaSource | null;
   readOnly: boolean;
   warnings: Set<string>;
+  /** Sellos que frenan por algo de afuera de la mesa (p. ej. Aspire los dejó afuera). */
+  extraInvalid?: Set<string>;
   /** Sellos de la vista previa de «Llenar solo». */
   highlightIds?: Set<string>;
   /** Dibujar las zonas del chequeo de fresa sobre cada sello. */
@@ -338,7 +340,7 @@ export function FixtureScene({ doc, view, selectedId, dragging, candidate, readO
   const scale = fit * cam.zoom;
   // Rojo solo lo que frena; un aviso (p. ej. sin lugar para la cola de corte, POL-097) va en amarillo.
   const layout = useMemo(() => validatePreparation(doc).filter((i) => LAYOUT_CODES.includes(i.code)), [doc]);
-  const invalid = useMemo(() => new Set(layout.filter((i) => i.severity === 'error').map((i) => i.instanceId)), [layout]);
+  const invalid = useMemo(() => new Set([...layout.filter((i) => i.severity === 'error').map((i) => i.instanceId), ...(extraInvalid ?? [])]), [layout, extraInvalid]);
   const layoutWarn = useMemo(() => new Set(layout.filter((i) => i.severity !== 'error').map((i) => i.instanceId)), [layout]);
   const fontPx = (px: number) => px / scale;
 
