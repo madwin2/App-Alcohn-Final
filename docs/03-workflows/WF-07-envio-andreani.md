@@ -28,7 +28,7 @@ Alcohn usa **Andreani Pymes – "Andreani envíos"**: genera un **link de envío
 
 ## Estados
 
-Link: `disponible` → `asignado` → (`descartado` | vuelve a `disponible` | borrado). Un link que el cliente ya completó no vuelve al pool: se descarta (BR-AND-009). Etiqueta: `huerfano` ↔ `asignada`, `erronea`. Orden: `Etiqueta Lista` → `Despachado` → `Seguimiento Enviado`. Ver [06-state-machines/andreani.md](../06-state-machines/andreani.md).
+Link: `disponible` → `asignado` → (`descartado` | vuelve a `disponible` | borrado). Un link que el cliente ya completó no vuelve al pool: se descarta (BR-AND-009). A un pedido con el envío ya pagado no se le manda otro link aunque se le sume un ítem (BR-AND-010). Etiqueta: `huerfano` ↔ `asignada`, `erronea`. Orden: `Etiqueta Lista` → `Despachado` → `Seguimiento Enviado`. Ver [06-state-machines/andreani.md](../06-state-machines/andreani.md).
 
 ## Excepciones
 

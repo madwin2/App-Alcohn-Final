@@ -118,7 +118,7 @@ La tarjeta **Pool Andreani** muestra cuántos links hay **disp.** (disponibles),
 
 Cada link vale **30 horas**; los vencidos se descartan solos.
 
-⚠️ Generá los links **antes de mandar las fotos**. La app asigna un link a cada pedido de Andreani cuando se sube la foto del último ítem y lo manda en el WhatsApp. Si no hay links, el mensaje sale sin link. [Subir Fotos](03-pedidos.md#subir-fotos-de-sellos-terminados) avisa si faltan.
+⚠️ Generá los links **antes de mandar las fotos**. La app asigna un link a cada pedido de Andreani cuando se sube la foto del último ítem y lo manda en el WhatsApp. Si no hay links, el mensaje sale sin link. Si el cliente **ya pagó el envío** (el pedido tiene seguimiento o está en Etiqueta Lista) y después le sumás un ítem —por ejemplo un soldador—, el mensaje sale **sin link**: no se le manda otro para que no pague dos envíos. [Subir Fotos](03-pedidos.md#subir-fotos-de-sellos-terminados) avisa si faltan.
 
 ### 2. Etiquetas Andreani
 

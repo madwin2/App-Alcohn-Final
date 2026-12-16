@@ -264,6 +264,22 @@ const todosItemsHecho = (
   );
 };
 
+/** Estados de envío en los que el cliente ya pagó el envío (hay etiqueta o se despachó). */
+const ESTADOS_ENVIO_RESUELTO = new Set([
+  "Etiqueta Lista",
+  "Despachado",
+  "Seguimiento Enviado",
+]);
+
+/** El envío de la orden ya está resuelto: no corresponde mandar otro link (BR-AND-010). */
+const envioAndreaniYaResuelto = (
+  orden: { seguimiento?: unknown; estado_envio?: unknown } | null | undefined,
+): boolean => {
+  const seguimiento = String(orden?.seguimiento ?? "").trim();
+  if (seguimiento) return true;
+  return ESTADOS_ENVIO_RESUELTO.has(String(orden?.estado_envio ?? "").trim());
+};
+
 /** Asigna link Andreani del pool y lo pone en datos.link_andreani. */
 const asignarLinkAndreaniSiFalta = async (args: {
   // deno-lint-ignore no-explicit-any
@@ -446,6 +462,8 @@ Deno.serve(async (req: Request) => {
           envio_pagado,
           direccion_id,
           notas_web,
+          seguimiento,
+          estado_envio,
           clientes (
             nombre,
             apellido,
@@ -806,7 +824,18 @@ Deno.serve(async (req: Request) => {
 
             // Link Andreani: solo si TODOS los ítems están Hecho (sello, soldador, etc.).
             // Va en el mismo payload; el bot lo manda después del cobro con la plantilla link_andreani.
-            if ((esPedidoListo || esAccesorioCierraPedido) && ordenTodosHecho) {
+            // Envío ya resuelto (el cliente pagó el link y hay seguimiento o etiqueta):
+            // no mandar otro link, aunque se haya sumado un ítem después (BR-AND-010).
+            const envioYaResuelto = envioAndreaniYaResuelto(orden);
+            if (envioYaResuelto) {
+              delete body.datos.link_andreani;
+            }
+            if (envioYaResuelto && (esPedidoListo || esAccesorioCierraPedido)) {
+              console.log("Andreani: sin link nuevo, el envío ya tiene seguimiento/etiqueta", {
+                numero_pedido: numeroPedido,
+                estado_envio: (orden as any)?.estado_envio ?? null,
+              });
+            } else if ((esPedidoListo || esAccesorioCierraPedido) && ordenTodosHecho) {
               await asignarLinkAndreaniSiFalta({
                 supabase,
                 numeroPedido,
