@@ -4,6 +4,7 @@ import { es } from 'date-fns/locale';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { checkPreparation } from '@/lib/programas/checkPreparation';
+import { updateStampFabricationSize } from '@/lib/supabase/services/programs.service';
 import { emptyDocument, reconcileMesa as reconcile, reflowMesa, type MesaPending as Pending, type MesaSource, type StampInfo } from '@/lib/programas/mesa';
 import { type PreparationDocument, type PreparationMachine, type PreparationRecord } from '@/lib/programas/preparation';
 import { generateProgramName } from '@/lib/programas/programName';
@@ -198,11 +199,27 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
 
   const setDraft = (id: string, draft: PreparationDocument) => setLoaded((l) => l[id] ? { ...l, [id]: { ...l[id], draft } } : l);
 
+  /** Medidas cambiadas en la mesa → medida de fabricación del sello (la que trae el gadget). */
+  const saveLegacySizes = async (prev: PreparationDocument, next: PreparationDocument) => {
+    const changed = next.stamps.filter((s) => {
+      const before = prev.stamps.find((b) => b.instanceId === s.instanceId);
+      return !s.excluded && before && (Math.abs(before.widthMm - s.widthMm) > 0.05 || Math.abs(before.heightMm - s.heightMm) > 0.05);
+    });
+    try {
+      for (const s of changed) await updateStampFabricationSize(s.selloId, s.widthMm, s.heightMm);
+    } catch (e) {
+      toast({ title: 'No se guardó la medida', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+    }
+  };
+
   /** Cambios del armado; sumar y quitar sellos se asignan al instante en el servidor. */
   const onChange = async (id: string, next: PreparationDocument) => {
     const prev = loaded[id]?.draft;
     if (!prev) return;
     setDraft(id, next);
+    // Gadget anterior: Aspire trae la medida guardada en el sello, no la de la mesa.
+    const l = loaded[id], prog = programs.find((x) => x.id === id);
+    if (l && (l.legacy || (!!prog && wentLegacy(prog, l.record)))) void saveLegacySizes(prev, next);
     const before = new Set(prev.stamps.map((s) => s.selloId)), after = new Set(next.stamps.map((s) => s.selloId));
     const added = [...after].filter((x) => !before.has(x)), removed = [...before].filter((x) => !after.has(x));
     if (!added.length && !removed.length) return;

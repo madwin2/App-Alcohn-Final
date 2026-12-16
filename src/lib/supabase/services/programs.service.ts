@@ -2263,3 +2263,18 @@ export const releaseStampFromAnyProgram = async (stampId: string): Promise<void>
 export const canDownloadPackage = (machine: ProgramMachineType): boolean => machine !== 'ABC';
 
 export const getMachineMaxLengthMm = getMaxLengthMmForMachine;
+
+/**
+ * Medida de fabricación cambiada en la mesa (programas del gadget anterior):
+ * es lo que el gadget trae desde Aspire. Como en el resto de la app, ancho =
+ * lado largo y largo = lado corto. La medida vendida no se toca.
+ */
+export async function updateStampFabricationSize(selloId: string, widthMm: number, heightMm: number): Promise<void> {
+  const major = Math.round(Math.max(widthMm, heightMm) * 10) / 10;
+  const minor = Math.round(Math.min(widthMm, heightMm) * 10) / 10;
+  if (!(major > 0 && minor > 0)) throw new ProgramServiceError('La medida de fabricación debe ser mayor que cero.');
+  const { error } = await supabase.from('sellos')
+    .update({ ancho_fabricacion_mm: major, largo_fabricacion_mm: minor })
+    .eq('id', selloId);
+  if (error) throw new ProgramServiceError(`No se pudo guardar la medida: ${error.message}`);
+}
