@@ -12,7 +12,34 @@ import {
 import { vectorUrlFromPreview } from '@/lib/utils/vectorUrlFromPreview';
 import type { Program, ProgramStamp } from '@/lib/types/index';
 import { getProgramPreparation } from '@/lib/supabase/services/programPreparation.service';
-import { PREPARATION_RULES } from './preparation';
+import { PREPARATION_RULES, type PreparationDocument } from './preparation';
+
+/**
+ * Gadget anterior (sin preparación guardada): el manifest solo lleva medida y
+ * orden, y el gadget pone cada sello en la planchuela más chica donde entra.
+ * Para que respete lo armado en la mesa, se mandan las medidas de la mesa y el
+ * orden de cada planchuela (de arriba hacia abajo).
+ */
+export function applyArrangement(stamps: ProgramStamp[], doc: PreparationDocument): ProgramStamp[] {
+  const columnOrder = new Map(doc.columns.map((c, i) => [c.id, i]));
+  const placed = doc.stamps
+    .filter((s) => !s.excluded)
+    .sort((a, b) => (columnOrder.get(a.columnId) ?? 99) - (columnOrder.get(b.columnId) ?? 99) || b.topY - a.topY);
+  const excluded = new Set(doc.stamps.filter((s) => s.excluded).map((s) => s.selloId));
+  const byId = new Map(stamps.map((s) => [s.id, s]));
+  const out: ProgramStamp[] = [];
+  for (const p of placed) {
+    const stamp = byId.get(p.selloId);
+    if (!stamp) continue;
+    byId.delete(p.selloId);
+    const column = doc.columns.find((c) => c.id === p.columnId);
+    out.push({ ...stamp, widthMm: p.widthMm, heightMm: p.heightMm, stampType: p.recipe,
+      tipoPlanchuela: (column?.nominalMm ?? stamp.tipoPlanchuela) as ProgramStamp['tipoPlanchuela'] });
+  }
+  // Lo que la mesa no tiene (recién sumado) va al final, con su medida de siempre.
+  for (const stamp of byId.values()) if (!excluded.has(stamp.id)) out.push(stamp);
+  return out;
+}
 
 function slugifyProgramName(name: string): string {
   return name
@@ -119,7 +146,7 @@ function triggerBrowserDownload(blob: Blob, filename: string) {
  * Nota: por ahora se incluyen los vectores en el formato disponible (EPS/preview).
  * La conversión a DXF/SVG hace falta para que el gadget importe sin intervención manual.
  */
-export async function generateAndDownloadProgramPackage(programId: string): Promise<Program> {
+export async function generateAndDownloadProgramPackage(programId: string, arrangement?: PreparationDocument): Promise<Program> {
   // Una preparación nueva necesita el manifest del servidor y sus plantillas.
   // Descargar sus archivos nunca equivale a validar el mecanizado.
   const prepared = await getProgramPreparation(programId).catch((error) => {
@@ -155,13 +182,14 @@ export async function generateAndDownloadProgramPackage(programId: string): Prom
   if (!program.stamps.length) {
     throw new ProgramServiceError('El programa no tiene sellos para empaquetar.');
   }
+  const stamps = arrangement ? applyArrangement(program.stamps, arrangement) : program.stamps;
 
   const zip = new JSZip();
   const vectorMeta: { stamp: ProgramStamp; archivo: string }[] = [];
   const failures: string[] = [];
 
-  for (let i = 0; i < program.stamps.length; i++) {
-    const stamp = program.stamps[i];
+  for (let i = 0; i < stamps.length; i++) {
+    const stamp = stamps[i];
     const preview = stamp.vectorPreviewUrl;
     if (!preview) {
       failures.push(`${stamp.designName}: sin archivo de vector`);

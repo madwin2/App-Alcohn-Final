@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { FabricationState, Program, ProgramMachineType, ProgramStamp } from '../types/index';
 import * as programsService from '../supabase/services/programs.service';
 import { generateAndDownloadProgramPackage } from '../programas/packageZip';
+import type { PreparationDocument } from '../programas/preparation';
 import { supabase } from '../supabase/client';
 
 const REALTIME_DEBOUNCE_MS = 400;
@@ -185,18 +186,22 @@ export const usePrograms = () => {
     return updated;
   };
 
-  const downloadPackage = async (programId: string): Promise<void> => {
+  /**
+   * `arrangement`: lo armado en la mesa (gadget anterior). Con eso siempre se
+   * arma un paquete nuevo: bajar el Aspire ya subido traería el acomodo viejo.
+   */
+  const downloadPackage = async (programId: string, arrangement?: PreparationDocument): Promise<void> => {
     const program = programs.find((p) => p.id === programId)
       ?? (await programsService.getProgramById(programId));
     if (!program) throw new Error('Programa no encontrado');
 
     // Si ya hay Aspire subido (gadget / sync), bajamos ese archivo — no el pack base.
-    if (program.archivoAspireUrl) {
+    if (program.archivoAspireUrl && !arrangement) {
       await programsService.downloadProgramAspireFile(program);
       return;
     }
 
-    const updated = await generateAndDownloadProgramPackage(programId);
+    const updated = await generateAndDownloadProgramPackage(programId, arrangement);
     setPrograms((prev) => prev.map((p) => (p.id === programId ? updated : p)));
   };
 

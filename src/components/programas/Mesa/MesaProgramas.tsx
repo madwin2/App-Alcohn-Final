@@ -328,7 +328,11 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
 
   const onAspire = async (id: string) => {
     try {
-      await api.downloadPackage(id);
+      const l = loaded[id];
+      const p = programs.find((x) => x.id === id);
+      // Gadget anterior: el paquete lleva lo armado en la mesa (medidas y orden).
+      const legacy = !!l && (l.legacy || (!!p && wentLegacy(p, l.record)));
+      await api.downloadPackage(id, legacy ? l.draft : undefined);
       setWaitingFor(id);
     } catch (e) { toast({ title: 'No se pudo armar el paquete', description: e instanceof Error ? e.message : undefined, variant: 'destructive' }); }
   };
