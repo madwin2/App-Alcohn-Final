@@ -180,10 +180,13 @@ export function validatePreparation(doc: PreparationDocument, sources?: Preparat
     const source = sources?.find((item) => item.id === s.selloId);
     if (sources && !source) add('REMOVED', `${s.name}: ya no pertenece a este programa.`, s.instanceId);
     if (source && source.vectorPreviewUrl !== s.sourceUrl) add('SOURCE_CHANGED', `${s.name}: cambió el vector fuente; revisá la geometría antes de sincronizar.`, s.instanceId);
-    const ratio = s.widthMm / s.heightMm;
+    // Solo aviso, nunca bloquea: si el vector ya se confirmó en la edición, la
+    // medida elegida manda. Se compara lado corto/lado largo (la orientación
+    // en la planchuela no importa) y con margen por el redondeo a 0,1 mm.
+    const placedRatio = Math.min(s.widthMm, s.heightMm) / Math.max(s.widthMm, s.heightMm);
     const sourceRatio = Math.min(s.sourceWidthMm, s.sourceHeightMm) / Math.max(s.sourceWidthMm, s.sourceHeightMm);
-    const expected = s.rotationDeg % 180 ? 1 / sourceRatio : sourceRatio;
-    if (Math.abs(ratio / expected - 1) > 0.002) add('ASPECT', `${s.name}: las medidas deforman la proporción del vector.`, s.instanceId);
+    if (Number.isFinite(placedRatio) && Number.isFinite(sourceRatio) && Math.abs(placedRatio / sourceRatio - 1) > 0.02)
+      issues.push({ code: 'ASPECT', severity: 'warning', instanceId: s.instanceId, message: `${s.name}: las medidas no respetan la proporción del vector (revisá si es a propósito).` });
   }
   for (const source of sources ?? []) if (!sellos.has(source.id)) add('MISSING', `${source.designName}: falta en la preparación.`);
   const active = doc.stamps.filter((s) => !s.excluded);
