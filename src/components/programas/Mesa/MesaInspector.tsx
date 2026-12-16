@@ -10,7 +10,7 @@ type FineMode = NonNullable<StampPlacement['fine']>['mode'];
 const RECIPE_HINT: Record<Recipe, string> = { CLASICO: '1,7 mm de profundidad', '3MM': '3 mm de profundidad', ALIMENTO: '3 mm y corte de forma con fresa de 6' };
 
 /** El sello elegido: lo vendido, cómo se fabrica y acciones rápidas. */
-export function MesaInspector({ doc, stamp, sold, info, today, readOnly, grow, shrink, onRecipe, onResize, onFine, onColumn, onEnd, onShift, onRemove, onFresa, onClose }: {
+export function MesaInspector({ doc, stamp, sold, info, today, readOnly, grow, shrink, onRecipe, onResize, onFine, picking = false, onPickParts, onColumn, onEnd, onShift, onRemove, onFresa, onClose }: {
   doc: PreparationDocument;
   stamp: StampPlacement;
   sold: { shortMm: number; longMm: number };
@@ -23,6 +23,9 @@ export function MesaInspector({ doc, stamp, sold, info, today, readOnly, grow, s
   onRecipe: (r: Recipe) => void;
   onResize: (heightMm: number) => void;
   onFine: (mode: FineMode) => void;
+  /** Eligiendo a mano qué partes pasan la 0,2 (clic sobre el sello en la mesa). */
+  picking?: boolean;
+  onPickParts?: () => void;
   onColumn: (columnId: string) => void;
   onEnd: () => void;
   onShift: (direction: -1 | 1) => void;
@@ -118,7 +121,7 @@ export function MesaInspector({ doc, stamp, sold, info, today, readOnly, grow, s
         <p className="flex items-center gap-1.5 text-[12px] text-zinc-400"><Kbd>←</Kbd><Kbd>→</Kbd> cambia de planchuela</p>
       </div>
 
-      <RepasoChoice stamp={stamp} readOnly={readOnly} onFine={onFine} />
+      <RepasoChoice stamp={stamp} readOnly={readOnly} onFine={onFine} picking={picking} onPickParts={onPickParts} />
 
       <div className="space-y-2">
         <Label>orden en la planchuela {col?.nominalMm} · {index + 1} de {row.length}</Label>
@@ -140,14 +143,16 @@ export function MesaInspector({ doc, stamp, sold, info, today, readOnly, grow, s
  * Repaso fino del sello: las tres opciones a la vista, con la elegida bien
  * marcada y, en la automática, qué resultó (parcial, todo o nada).
  */
-function RepasoChoice({ stamp, readOnly, onFine }: { stamp: StampPlacement; readOnly: boolean; onFine: (mode: FineMode) => void }) {
+function RepasoChoice({ stamp, readOnly, onFine, picking, onPickParts }: { stamp: StampPlacement; readOnly: boolean; onFine: (mode: FineMode) => void; picking: boolean; onPickParts?: () => void }) {
   const fine = stamp.fine;
   const mode: FineMode = fine?.mode === 'aspire' ? 'auto' : fine?.mode ?? 'auto';
   const pieces = fine?.pieces?.length ?? 0;
   const autoResult = !fine?.analysisVersion
     ? 'Se calcula al chequear el sello.'
     : pieces
-      ? `La 0,2 pasa por ${pieces} ${pieces === 1 ? 'pieza' : 'piezas'} (palabras enteras), donde la 0,6 no llega.`
+      ? fine.manual
+        ? `La 0,2 pasa por ${pieces} ${pieces === 1 ? 'parte elegida' : 'partes elegidas'} a mano.`
+        : `La 0,2 pasa por ${pieces} ${pieces === 1 ? 'pieza' : 'piezas'} (palabras enteras), donde la 0,6 no llega.`
       : fine.needsFine
         ? 'Resultó repaso de todo el sello.'
         : 'La 0,6 alcanza: resultó sin repaso.';
@@ -182,6 +187,16 @@ function RepasoChoice({ stamp, readOnly, onFine }: { stamp: StampPlacement; read
         })}
       </div>
       {fine?.mode === 'aspire' ? <p className="text-[12px] text-zinc-400">Selección hecha en Aspire.</p> : null}
+      {onPickParts && !readOnly ? (
+        <div className="space-y-1">
+          <button type="button" aria-pressed={picking} onClick={onPickParts}
+            className={cn(FOCUS, 'w-full rounded-2xl border px-3 py-2 text-[13px] transition-colors',
+              picking ? 'border-sky-300 bg-sky-300 font-medium text-zinc-950' : 'border-white/[0.1] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]')}>
+            {picking ? 'Listo' : 'Elegir partes a mano'}
+          </button>
+          {picking ? <p className="text-[12px] text-sky-100/80">Tocá las partes del sello en la mesa: cada clic suma o saca la 0,2.</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

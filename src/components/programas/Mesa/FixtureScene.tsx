@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Crosshair, Loader2, Maximize, Minus, Plus, Scan } from 'lucide-react';
-import { PREPARATION_RULES, validatePreparation, type PreparationDocument, type StampPlacement } from '@/lib/programas/preparation';
+import { PREPARATION_RULES, validatePreparation, type FinePiece, type PreparationDocument, type StampPlacement } from '@/lib/programas/preparation';
+import { sameFinePiece } from '@/lib/programas/repasoPieces';
 import { addStamp, columnStamps, moveStamp, placementOptions, type MesaSource } from '@/lib/programas/mesa';
 import { buildFixture, FIXTURE, type FixtureModel, type Rect } from '@/lib/programas/fixture';
 import { useArtwork } from '@/components/programas/Preparation/StampArtwork';
@@ -156,13 +157,20 @@ function repasoBoxes(stamp: StampPlacement): { x0: number; y0: number; x1: numbe
   if (fine.mode === 'whole') return all;
   if (fine.mode !== 'auto' || !fine.analysisVersion) return [];
   if (!fine.pieces?.length) return fine.needsFine && fine.outcome !== 'sin_repaso' ? all : [];
-  const machined = !!stamp.vectorSvg && !!stamp.vectorAlreadyMachined;
-  return fine.pieces.map((p) => machined ? p : { x0: 1 - p.x1, y0: p.y0, x1: 1 - p.x0, y1: p.y1 });
+  return fine.pieces.map((p) => toMesaFrame(stamp, p));
+}
+
+/** Del marco del gadget al de la mesa: espejado en X, salvo lo ya mecanizado de Aspire. */
+function toMesaFrame(stamp: StampPlacement, p: FinePiece): FinePiece {
+  return stamp.vectorSvg && stamp.vectorAlreadyMachined ? p : { x0: 1 - p.x1, y0: p.y0, x1: 1 - p.x0, y1: p.y1 };
 }
 
 /** Ambas vistas inclinadas usan la misma superficie y proyección, con distinto material. */
-function StampFace({ stamp, view, fixture, selected, bad, warn, tailWarn = false, isNew, reliefPad, visible, unit, showZones, onRelief, onZones }: {
+function StampFace({ stamp, view, fixture, selected, bad, warn, tailWarn = false, pickPieces, onTogglePiece, isNew, reliefPad, visible, unit, showZones, onRelief, onZones }: {
   stamp: StampPlacement; view: SceneView; fixture: FixtureModel; selected: boolean; bad: boolean; warn: boolean;
+  /** Eligiendo a mano qué pasa la 0,2: todas las piezas del diseño (marco del gadget). */
+  pickPieces?: FinePiece[];
+  onTogglePiece?: (piece: FinePiece) => void;
   /** Entra el diseño pero no la cola de corte y acabado (aviso, POL-097). */
   tailWarn?: boolean;
   /** Sello que sumaría «Llenar solo» (vista previa). */
@@ -246,14 +254,20 @@ function StampFace({ stamp, view, fixture, selected, bad, warn, tailWarn = false
             background: ZONE_FILL[zones.counts.alta ? 'alta' : 'media'], boxShadow: `0 0 0 ${2 * unit}px black` }}>
           {zones.counts.alta || zones.counts.media}
         </span>
-      ) : showZones && zones && !zones.counts.repaso ? (
-        // La 0,6 alcanza: este sello no necesita la 0,2.
-        <span className="absolute whitespace-nowrap rounded-full bg-zinc-200 font-medium text-zinc-900"
-          title="La fresa de 0,6 alcanza: no hace falta repaso 0,2"
-          style={{ left: -6 * unit, top: -6 * unit, height: 15 * unit, lineHeight: `${15 * unit}px`, padding: `0 ${5 * unit}px`, fontSize: 9.5 * unit, boxShadow: `0 0 0 ${2 * unit}px black` }}>
-          sin 0,2
-        </span>
       ) : null}
+      {view === '2d' && pickPieces ? [...pickPieces].sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0)).map((p, i) => {
+        // Los grandes abajo y los chicos encima: un marco no tapa las letras que encierra.
+        // Eligiendo a mano: cada parte del diseño es un recuadro; clic suma o saca la 0,2.
+        const on = !!stamp.fine?.pieces?.some((q) => sameFinePiece(q, p));
+        const b = toMesaFrame(stamp, p);
+        return (
+          <button key={i} type="button" aria-pressed={on} title={on ? 'Pasa la 0,2 (clic para sacarla)' : 'Clic para que pase la 0,2'}
+            className={cn('absolute cursor-pointer rounded-[1px] outline-dashed hover:bg-sky-300/25', on ? 'bg-sky-300/15 outline-sky-300' : 'outline-white/50')}
+            style={{ left: b.x0 * w, top: b.y0 * h, width: (b.x1 - b.x0) * w, height: (b.y1 - b.y0) * h, outlineWidth: Math.max(1, unit) }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onTogglePiece?.(p); }} />
+        );
+      }) : null}
       {warn ? <span className="absolute rounded-full bg-amber-300" title="Revisar la fresa"
         style={{ width: 9 * unit, height: 9 * unit, right: -4 * unit, top: -4 * unit, boxShadow: `0 0 0 ${2 * unit}px black` }} /> : null}
     </div>
@@ -280,7 +294,7 @@ const TRANSITION = 'transform 900ms cubic-bezier(0.22, 0.8, 0.2, 1)';
  * planchuelas paradas y los sellos encima. 2D lineal, 3D isométrica y 3D de
  * mecanizado, con transición continua de cámara.
  */
-export function FixtureScene({ doc, view, selectedId, dragging, candidate, readOnly, warnings, extraInvalid, highlightIds, showZones, camera, toolbar, onSelect, onDrop, onMove, onContextMenu, onHint }: {
+export function FixtureScene({ doc, view, selectedId, dragging, candidate, readOnly, warnings, extraInvalid, picking, onTogglePiece, highlightIds, showZones, camera, toolbar, onSelect, onDrop, onMove, onContextMenu, onHint }: {
   doc: PreparationDocument;
   view: SceneView;
   selectedId: string | null;
@@ -291,6 +305,9 @@ export function FixtureScene({ doc, view, selectedId, dragging, candidate, readO
   warnings: Set<string>;
   /** Sellos que frenan por algo de afuera de la mesa (p. ej. Aspire los dejó afuera). */
   extraInvalid?: Set<string>;
+  /** Eligiendo a mano el repaso 0,2 de un sello: sus piezas (marco del gadget). */
+  picking?: { instanceId: string; pieces: FinePiece[] } | null;
+  onTogglePiece?: (piece: FinePiece) => void;
   /** Sellos de la vista previa de «Llenar solo». */
   highlightIds?: Set<string>;
   /** Dibujar las zonas del chequeo de fresa sobre cada sello. */
@@ -682,7 +699,8 @@ export function FixtureScene({ doc, view, selectedId, dragging, candidate, readO
                         title={`${s.name} · ${s.widthMm}×${s.heightMm} mm · ${s.recipe}`}>
                         <div className="absolute" style={{ left: -left, top: -top }}>
                           <StampFace stamp={local} view={view} fixture={{ ...fixture, offsetX: 0 }} selected={s.instanceId === selectedId}
-                            bad={invalid.has(s.instanceId)} warn={warnings.has(s.instanceId)} tailWarn={layoutWarn.has(s.instanceId)} isNew={!!highlightIds?.has(s.instanceId)} reliefPad={pad}
+                            bad={invalid.has(s.instanceId)} warn={warnings.has(s.instanceId)} tailWarn={layoutWarn.has(s.instanceId)}
+                            pickPieces={picking?.instanceId === s.instanceId ? picking.pieces : undefined} onTogglePiece={onTogglePiece} isNew={!!highlightIds?.has(s.instanceId)} reliefPad={pad}
                             visible={seen.has(s.instanceId)} unit={1 / scale} onRelief={onRelief} showZones={showZones} onZones={onZones} />
                         </div>
                       </div>

@@ -26,3 +26,25 @@ describe('chequeo al guardar', () => {
     expect(chequearSvg).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('repaso elegido a mano', () => {
+  it('suma y saca partes, y guardar no lo pisa', async () => {
+    const { toggleManualPiece } = await import('./repasoPieces');
+    const { preparationFingerprint } = await import('./preparation');
+    const doc = await checkPreparation(createPreparation('p', 'C', sources.slice(0, 2)));
+    const s = doc.stamps[0];
+    const hash = preparationFingerprint(`<svg data-src="${s.sourceUrl}"/>`);
+    const a = { x0: 0, y0: 0, x1: 0.5, y1: 0.4 }, b = { x0: 0.5, y0: 0.4, x1: 1, y1: 1 };
+    let fine = toggleManualPiece(s, a, [], hash, s.fine!.analysisVersion!);
+    fine = toggleManualPiece(s, b, fine.pieces ?? [], hash, s.fine!.analysisVersion!);
+    expect(fine).toMatchObject({ mode: 'auto', manual: true, needsFine: true, pieces: [a, b] });
+    fine = toggleManualPiece(s, a, fine.pieces ?? [], hash, s.fine!.analysisVersion!);
+    expect(fine.pieces).toEqual([b]);
+    chequearSvg.mockClear();
+    const saved = await checkPreparation({ ...doc, stamps: [{ ...s, fine }, doc.stamps[1]] });
+    expect(chequearSvg).not.toHaveBeenCalled();
+    expect(saved.stamps[0].fine).toMatchObject({ manual: true, pieces: [b] });
+    // Sin partes elegidas: no pasa la 0,2.
+    expect(toggleManualPiece(s, b, [b], hash, 1)).toMatchObject({ needsFine: false, outcome: 'sin_repaso' });
+  });
+});

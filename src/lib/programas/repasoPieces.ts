@@ -1,5 +1,5 @@
 import type { RepasoPiece } from '@/lib/fresa/passes';
-import type { FinePiece } from './preparation';
+import type { FinePiece, StampPlacement } from './preparation';
 
 /**
  * Piezas elegidas para el repaso 0,2, en el marco donde el gadget ubica el
@@ -25,4 +25,31 @@ export function placedRepasoPieces(pieces: RepasoPiece[], machined: boolean): Fi
     const [x0, x1, y0, y1] = machined ? [u0, u1, v0, v1] : rotate ? [v0, v1, u0, u1] : [1 - u1, 1 - u0, v0, v1];
     return { x0: r(x0), y0: r(y0), x1: r(x1), y1: r(y1) };
   });
+}
+
+/** Todas las piezas del diseño (elegibles para el repaso), en el marco del gadget. */
+export function candidateRepasoPieces(pieces: RepasoPiece[], machined: boolean): FinePiece[] {
+  return placedRepasoPieces(pieces.map((p) => ({ ...p, selected: true })), machined);
+}
+
+/** Misma pieza (las cajas salen del mismo análisis; tolerancia por redondeo). */
+export function sameFinePiece(a: FinePiece, b: FinePiece, tol = 0.002): boolean {
+  return Math.abs(a.x0 - b.x0) < tol && Math.abs(a.x1 - b.x1) < tol && Math.abs(a.y0 - b.y0) < tol && Math.abs(a.y1 - b.y1) < tol;
+}
+
+/**
+ * Suma o saca una pieza del repaso elegido a mano. Queda como «parcial» con
+ * esas piezas (el gadget las ubica igual que las automáticas) y marcado como
+ * análisis vigente del SVG `inputHash`, para que guardar no lo pise.
+ */
+export function toggleManualPiece(
+  stamp: StampPlacement, piece: FinePiece, current: FinePiece[], inputHash: string, analysisVersion: number,
+): NonNullable<StampPlacement['fine']> {
+  const has = current.some((p) => sameFinePiece(p, piece));
+  const pieces = has ? current.filter((p) => !sameFinePiece(p, piece)) : [...current, piece];
+  return {
+    mode: 'auto', manual: true, needsFine: pieces.length > 0, inputHash, analysisVersion,
+    widthMm: stamp.widthMm, heightMm: stamp.heightMm, recipe: stamp.recipe,
+    outcome: pieces.length ? 'repaso_sugerido' : 'sin_repaso', ...(pieces.length ? { pieces } : {}),
+  };
 }

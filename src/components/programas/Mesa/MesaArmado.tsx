@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRepasoCandidates } from './useRepasoCandidates';
+import { toggleManualPiece } from '@/lib/programas/repasoPieces';
+import { FRESA_ANALYSIS_VERSION } from '@/lib/fresa/config';
 import { Archive, CalendarDays, ChevronDown, Keyboard, LayoutGrid, Lock, Magnet, MoreHorizontal, Plus, Redo2, ScanSearch, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react';
 import { FresaCheckDialog } from '@/components/fresa/FresaCheckDialog';
 import { ConfirmDialog } from '@/components/programas/ConfirmDialog';
@@ -193,6 +196,10 @@ export function MesaArmado({
   const aspireBad = useMemo(() => new Set(aspireIssues.map((i) => i.instanceId ?? '').filter(Boolean)), [aspireIssues]);
   const warnings = useMemo(() => new Set(groups.flatMap((g) => g.id === 'fresa' ? g.items.map((i) => i.instanceId ?? '') : [])), [groups]);
   const selected = doc?.stamps.find((s) => s.instanceId === selectedId) ?? null;
+  // Elegir a mano qué partes pasan la 0,2 (solo el sello abierto en el detalle).
+  const [pickFine, setPickFine] = useState<string | null>(null);
+  const pickStamp = pickFine && selected?.instanceId === pickFine ? selected : null;
+  const candidates = useRepasoCandidates(pickStamp);
   const waitingSince = program ? waiting[program.id] ?? null : null;
 
   // La espera de Aspire termina cuando el gadget devuelve la revisión.
@@ -464,6 +471,13 @@ export function MesaArmado({
               <div className="min-h-0 flex-1" data-mesa-canvas>
                 <FixtureScene doc={shownDoc!} view={view} camera={camera} selectedId={selectedId} dragging={dragging} candidate={dragging ? null : hovered}
                   readOnly={readOnly || !!fill} warnings={warnings} extraInvalid={aspireBad} highlightIds={highlight} showZones={zonesOn}
+                  picking={pickStamp && candidates ? { instanceId: pickStamp.instanceId, pieces: candidates.pieces } : null}
+                  onTogglePiece={(piece) => {
+                    if (!pickStamp || !candidates) return;
+                    // Partir de lo elegido si es de este mismo análisis; si no, de cero.
+                    const current = pickStamp.fine?.mode === 'auto' && pickStamp.fine.inputHash === candidates.inputHash ? pickStamp.fine.pieces ?? [] : [];
+                    patch(pickStamp.instanceId, { fine: toggleManualPiece(pickStamp, piece, current, candidates.inputHash, FRESA_ANALYSIS_VERSION) });
+                  }}
                   onSelect={(id) => { if (!fill) setSelectedId(id); }}
                   onDrop={(id, columnId, topY) => { const s = queue.find((q) => q.id === id); if (s) apply(addStamp(doc, s, { columnId, topY }), { ok: `${s.designName} sumado` }); }}
                   onMove={(id, columnId, topY) => apply(moveStamp(doc, id, columnId, topY))}
@@ -503,7 +517,9 @@ export function MesaArmado({
                   grow={sizeLimits.grow} shrink={sizeLimits.shrink}
                   onRecipe={(recipe: Recipe) => patch(selected.instanceId, { recipe })}
                   onResize={(h) => apply(resizeStamp(doc, selected.instanceId, h))}
-                  onFine={(mode: FineMode) => patch(selected.instanceId, { fine: { mode, needsFine: true, inputHash: '', widthMm: selected.widthMm, heightMm: selected.heightMm, recipe: selected.recipe, outcome: 'sin_analisis' } })}
+                  onFine={(mode: FineMode) => { setPickFine(null); patch(selected.instanceId, { fine: { mode, needsFine: true, inputHash: '', widthMm: selected.widthMm, heightMm: selected.heightMm, recipe: selected.recipe, outcome: 'sin_analisis' } }); }}
+                  picking={pickFine === selected.instanceId}
+                  onPickParts={() => setPickFine((id) => id === selected.instanceId ? null : selected.instanceId)}
                   onColumn={(columnId) => apply(sendToEnd(doc, selected.instanceId, columnId))}
                   onEnd={() => apply(sendToEnd(doc, selected.instanceId))}
                   onShift={(direction) => apply(shiftStamp(doc, selected.instanceId, direction))}

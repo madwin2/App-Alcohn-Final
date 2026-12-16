@@ -22,7 +22,9 @@ export interface StampPlacement {
   fine?: { mode: 'auto' | 'whole' | 'none' | 'aspire'; scope?: 'full' | 'internal'; needsFine: boolean; inputHash: string; geometryHash?: string; analysisVersion?: number;
     widthMm: number; heightMm: number; recipe: Recipe; outcome: string;
     /** Automático: solo estas piezas van a la capa de repaso (vacío o ausente = sello completo). */
-    pieces?: FinePiece[] };
+    pieces?: FinePiece[];
+    /** Las piezas las eligió el operario en la mesa (no el chequeo automático). */
+    manual?: boolean };
 }
 export interface PreparationDocument {
   version: 2; programId: string; machine: PreparationMachine; supportVerified: boolean;
