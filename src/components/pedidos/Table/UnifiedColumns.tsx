@@ -119,6 +119,7 @@ export function createUnifiedColumns({
         order={row.original}
         onTipoChange={onTipoChange}
         onMecanizadoChange={onMecanizadoChange}
+        isSubitem={isSubitem}
       />
     ),
     

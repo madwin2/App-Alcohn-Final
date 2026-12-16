@@ -8,9 +8,11 @@ import { describeMecanizado, MecanizadoPersonalizado, readMecanizado } from '@/l
 
 interface CellTipoProps {
   order: Order;
-  onTipoChange?: (orderId: string, newTipo: StampType) => void;
+  onTipoChange?: (orderId: string, newTipo: StampType, itemId?: string) => void;
   /** Pasa a Personalizado (o edita) los sellos de la fila con esa configuración. */
   onMecanizadoChange?: (orderId: string, itemIds: string[], mecanizado: MecanizadoPersonalizado) => Promise<void> | void;
+  /** Fila expandida de un sello: el cambio aplica solo a ese sello. */
+  isSubitem?: boolean;
 }
 
 const EDIT_MECANIZADO = '__editar_mecanizado__';
@@ -24,7 +26,7 @@ const tipoOptions: { value: StampType; iconName: string; label: string }[] = [
   { value: 'PERSONALIZADO', iconName: 'PERSONALIZADO', label: 'Personalizado' }
 ];
 
-export function CellTipo({ order, onTipoChange, onMecanizadoChange }: CellTipoProps) {
+export function CellTipo({ order, onTipoChange, onMecanizadoChange, isSubitem = false }: CellTipoProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const item = order.items[0];
   
@@ -36,12 +38,16 @@ export function CellTipo({ order, onTipoChange, onMecanizadoChange }: CellTipoPr
       setDialogOpen(true);
       return;
     }
-    onTipoChange?.(order.id, value as StampType);
+    // Fila expandida: solo ese sello. Fila resumen: todos los sellos del pedido.
+    onTipoChange?.(order.id, value as StampType, isSubitem ? item.id : undefined);
   };
 
   const saveMecanizado = async (mecanizado: MecanizadoPersonalizado) => {
     // Igual que el cambio de tipo: la fila resumen aplica a todos sus sellos; la expandida, a uno.
-    await onMecanizadoChange?.(order.id, order.items.filter((i) => !i.itemType || i.itemType === 'SELLO').map((i) => i.id), mecanizado);
+    const ids = isSubitem
+      ? [item.id]
+      : order.items.filter((i) => !i.itemType || i.itemType === 'SELLO').map((i) => i.id);
+    await onMecanizadoChange?.(order.id, ids, mecanizado);
     setDialogOpen(false);
   };
   const isPersonalizado = item.stampType === 'PERSONALIZADO';
