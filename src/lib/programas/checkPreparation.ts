@@ -1,10 +1,18 @@
 import { chequearSvg } from '@/lib/fresa/chequeoFresa';
 import { fetchSvgText, isSvgUrl } from '@/lib/fresa/useFresaReport';
-import { observedSvgForStamp, preparationFingerprint, type PreparationDocument, type PreparationObservation } from './preparation';
+import { observedSvgForStamp, preparationFingerprint, type PreparationDocument, type PreparationObservation, type StampPlacement } from './preparation';
 import { FRESA_ANALYSIS_VERSION } from '@/lib/fresa/config';
 import { placedRepasoPieces } from './repasoPieces';
 
-/** Chequeo previo completo; nunca toca el vector comercial ni presume leer EPS. */
+/** El análisis guardado sigue valiendo: mismo SVG, misma medida y receta, misma versión. */
+function isStillChecked(s: StampPlacement, svg: string): boolean {
+  const f = s.fine;
+  return !!f && f.analysisVersion === FRESA_ANALYSIS_VERSION && f.outcome !== 'sin_analisis' && !!f.inputHash
+    && f.inputHash === preparationFingerprint(svg) && f.recipe === s.recipe
+    && Math.abs(f.widthMm - s.widthMm) < 0.01 && Math.abs(f.heightMm - s.heightMm) < 0.01;
+}
+
+/** Chequeo previo: solo analiza los sellos que cambiaron; nunca toca el vector comercial ni presume leer EPS. */
 export async function checkPreparation(document: PreparationDocument, observation?: PreparationObservation | null): Promise<PreparationDocument> {
   const stamps = [];
   for (const s of document.stamps) {
@@ -16,6 +24,9 @@ export async function checkPreparation(document: PreparationDocument, observatio
       const observedSvg = !s.vectorSvg && observedSvgForStamp(s, observation);
       const svg = s.vectorSvg || observedSvg || (isSvgUrl(s.sourceUrl) ? await fetchSvgText(s.sourceUrl) : null);
       if (!svg) throw new Error('Sin SVG');
+      // Si el sello no cambió (mismo vector, medida y mecanizado) ya tiene su
+      // análisis guardado: no se vuelve a calcular.
+      if (isStillChecked(s, svg)) { stamps.push(s); continue; }
       const report = await chequearSvg(svg, { mode: 'fabricacion', longSideMm: Math.max(s.widthMm, s.heightMm), stampType: s.recipe });
       if (!report.passes || report.status === 'error') throw new Error('Sin análisis');
       // Piezas que necesitan la 0,2, en el marco donde el gadget ubica el diseño
