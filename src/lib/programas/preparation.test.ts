@@ -22,17 +22,27 @@ describe('preparación del soporte', () => {
     const doc = ready(); expect(doc.stamps[2].topY).toBeCloseTo(doc.columns[2].topY - 76);
     expect(doc.columns[2].bottomY).toBeCloseTo(doc.columns[2].topY - 400, 5);
   });
-  it.each(['WIDTH', 'LENGTH', 'MATERIAL', 'SEPARATION', 'SOURCE_CHANGED', 'MISSING', 'DUPLICATE'] as const)('detecta %s antes del paquete', (code) => {
+  it.each(['WIDTH', 'LENGTH', 'MATERIAL', 'SEPARATION', 'MISSING', 'DUPLICATE'] as const)('frena %s antes del paquete', (code) => {
     const doc = ready();
     if (code === 'WIDTH') doc.stamps[0].centerX += 20;
     if (code === 'LENGTH') doc.stamps[0].topY = -399;
     if (code === 'MATERIAL') doc.columns[2].available = false;
     if (code === 'SEPARATION') doc.stamps[1].topY = doc.stamps[0].topY - 35;
-    if (code === 'SOURCE_CHANGED') doc.stamps[0].sourceUrl += '?replaced';
     if (code === 'MISSING') doc.stamps.pop();
     if (code === 'DUPLICATE') doc.stamps.push({ ...doc.stamps[0] });
     expect(codes(doc)).toContain(code);
     expect(() => checkedPreparation(doc, sources)).toThrow();
+  });
+  it('lo que no rompe la máquina ni el bronce avisa pero no frena', () => {
+    const doc = ready();
+    doc.supportVerified = false;
+    doc.recipes.CLASICO.verified = false;
+    doc.stamps[0].sourceUrl += '?replaced';
+    doc.stamps[1].widthMm += 2;
+    const issues = validatePreparation(doc, sources);
+    expect(issues.map((i) => i.code)).toEqual(expect.arrayContaining(['SUPPORT', 'RECIPE', 'SOURCE_CHANGED', 'ASPECT']));
+    expect(issues.every((i) => i.severity === 'warning')).toBe(true);
+    expect(() => checkedPreparation(doc, sources)).not.toThrow();
   });
   it('mantiene la venta intacta y no deforma la proporción al fabricar', () => {
     const doc = ready(); doc.stamps[0].widthMm *= 1.2; doc.stamps[0].heightMm *= 1.2;

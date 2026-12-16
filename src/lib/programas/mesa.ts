@@ -403,7 +403,11 @@ export function mesaChecks(doc: PreparationDocument, sources?: PreparationSource
     return { id: g.id, label: g.label, items, state: items.some((i) => i.severity === 'error') ? 'error' : items.length ? 'warning' : 'ok' };
   });
   const leftovers = issues.filter((i) => !GROUPS.some((g) => g.codes.includes(i.code)) && i.code !== 'EMPTY');
-  if (leftovers.length) groups[0] = { ...groups[0], items: [...groups[0].items, ...leftovers], state: 'error' };
+  if (leftovers.length) {
+    // Un control sin grupo propio igual respeta su gravedad: un aviso no frena.
+    const items = [...groups[0].items, ...leftovers];
+    groups[0] = { ...groups[0], items, state: items.some((i) => i.severity === 'error') ? 'error' : 'warning' };
+  }
   const stamps = active(doc);
   // Sin analysisVersion = nunca se chequeó (o se cambió algo después).
   const unchecked = stamps.filter((s) => !s.fine?.analysisVersion);

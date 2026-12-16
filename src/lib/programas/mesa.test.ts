@@ -321,11 +321,12 @@ describe('mesa con datos reales: reconciliar con los sellos asignados', () => {
 describe('mesa: programas con el gadget anterior', () => {
   it('no exige soporte ni plantillas de la preparación y puede llegar a Aspire', () => {
     const doc = placeSources(emptyDocument('p1', 'G'), [src('a', 10, 30)]);
-    expect(mesaChecks(doc).some((g) => g.id === 'maquina' && g.state === 'error')).toBe(true);
+    // Soporte y plantillas sin confirmar avisan pero no frenan (las plantillas se comprueban al armar el paquete).
+    expect(mesaChecks(doc).find((g) => g.id === 'maquina')?.state).toBe('warning');
     expect(mesaChecks(doc, undefined, { legacy: true }).some((g) => g.id === 'maquina')).toBe(false);
     const checked = { ...doc, stamps: doc.stamps.map((s) => ({ ...s, fine: { mode: 'auto' as const, needsFine: false, inputHash: 'x', widthMm: s.widthMm, heightMm: s.heightMm, recipe: s.recipe, outcome: 'sin_repaso', analysisVersion: 1 } })) };
     const state = { savedRevision: 1, dirty: false, syncedRevision: null, fileRevision: null };
-    expect(mesaProgress(checked, state).step).toBe('revisar');
+    expect(mesaProgress(checked, state).step).toBe('aspire');
     expect(mesaProgress(checked, state, undefined, { legacy: true }).step).toBe('aspire');
   });
 });

@@ -144,12 +144,20 @@ export function isPreparationDocument(value: unknown): value is PreparationDocum
     });
 }
 
+/**
+ * Solo frena lo que rompe la máquina o el bronce (no entra, se pisa, falta
+ * material o vector) y los datos rotos. Lo demás es aviso: no traba el
+ * programa. Las plantillas se comprueban de verdad al armar el paquete.
+ */
+const WARNING_CODES = new Set(['SUPPORT', 'GAP', 'EXCLUDED_REASON', 'RECIPE', 'PERIMETER_TEMPLATE', 'SOURCE_CHANGED', 'ASPECT']);
+
 export function validatePreparation(doc: PreparationDocument, sources?: PreparationSource[]): PreparationIssue[] {
   const issues: PreparationIssue[] = [];
-  const add = (code: string, message: string, instanceId?: string) => issues.push({ code, message, instanceId, severity: 'error' });
+  const add = (code: string, message: string, instanceId?: string) =>
+    issues.push({ code, message, instanceId, severity: WARNING_CODES.has(code) ? 'warning' : 'error' });
   if (!isPreparationDocument(doc)) return [{ code: 'INVALID', message: 'La preparación tiene datos inválidos.', severity: 'error' }];
   if (!doc.supportVerified) add('SUPPORT', 'Confirmá las posiciones y áreas útiles contra el soporte físico.');
-  if (doc.gapMm < PREPARATION_RULES.minimumGapMm) add('GAP', 'La separación de corte debe respetar los 8 mm confirmados.');
+  if (doc.gapMm < PREPARATION_RULES.minimumGapMm) add('GAP', 'La separación configurada es menor a los 8 mm confirmados.');
   const columnIds = new Set(doc.columns.map((c) => c.id));
   if (columnIds.size !== doc.columns.length) add('DUPLICATE_COLUMN', 'Hay posiciones de planchuela duplicadas.');
   const ids = new Set<string>();
@@ -186,7 +194,7 @@ export function validatePreparation(doc: PreparationDocument, sources?: Preparat
     const placedRatio = Math.min(s.widthMm, s.heightMm) / Math.max(s.widthMm, s.heightMm);
     const sourceRatio = Math.min(s.sourceWidthMm, s.sourceHeightMm) / Math.max(s.sourceWidthMm, s.sourceHeightMm);
     if (Number.isFinite(placedRatio) && Number.isFinite(sourceRatio) && Math.abs(placedRatio / sourceRatio - 1) > 0.02)
-      issues.push({ code: 'ASPECT', severity: 'warning', instanceId: s.instanceId, message: `${s.name}: las medidas no respetan la proporción del vector (revisá si es a propósito).` });
+      add('ASPECT', `${s.name}: las medidas no respetan la proporción del vector (revisá si es a propósito).`, s.instanceId);
   }
   for (const source of sources ?? []) if (!sellos.has(source.id)) add('MISSING', `${source.designName}: falta en la preparación.`);
   const active = doc.stamps.filter((s) => !s.excluded);
