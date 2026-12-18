@@ -178,6 +178,25 @@ function getWorker(): Worker | null {
   }
 }
 
+/** Error de un trabajo cortado con `cancelarTrabajosFresa`. */
+export const FRESA_CANCELADO = 'Cancelado';
+
+/**
+ * Corta lo que esté haciendo el worker (por ejemplo una corrección automática
+ * larga en un diseño con mucho detalle). Lo pendiente falla con
+ * `FRESA_CANCELADO`; el próximo pedido levanta un worker nuevo.
+ */
+export function cancelarTrabajosFresa(): void {
+  if (!worker) return;
+  worker.terminate();
+  worker = null;
+  for (const [id, p] of pending) p.resolve({ id, ok: false, error: FRESA_CANCELADO });
+  pending.clear();
+  // Los análisis cacheados que estaban en curso quedaron cortados.
+  cache.clear();
+  autoCache.clear();
+}
+
 type CheckReq = Omit<Extract<WorkerRequest, { type: 'check' }>, 'id'>;
 type FixReq = Omit<Extract<WorkerRequest, { type: 'fix' }>, 'id'>;
 type PassesReq = Omit<Extract<WorkerRequest, { type: 'passes' }>, 'id'>;

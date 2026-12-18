@@ -17,7 +17,7 @@ Qué hacer cuando algo no sale como se espera. Si el problema no está acá, avi
 | Problema | Por qué pasa | Qué hacer |
 |---|---|---|
 | No encuentro un pedido | Por defecto se ven los últimos 6 meses y los no despachados | Activá **Toda la base** y escribí al menos 4 letras |
-| No encuentro un pedido de la web | Los pedidos web sin pagar no aparecen en Pedidos | Buscalo en [Comercial Web → Pagos pendientes](10-comercial-web.md#confirmar-un-pago-de-la-web) |
+| No encuentro un pedido de la web | Los pedidos web sin pagar no aparecen en Pedidos | Buscalo en [Comercial → Pagos pendientes](10-comercial.md#confirmar-un-pago-de-la-web) |
 | No puedo cambiar la **Venta** | Solo se habilita cuando el ítem está **Hecho** | Que Producción lo marque Hecho |
 | No puedo cambiar el **Envío** | Solo se habilita cuando la venta está **Transferido** | Confirmá el pago primero |
 | La fila está en rojo | A un sello le falta el archivo base o el vector | Subí el diseño |

@@ -9,7 +9,7 @@ Todos pasan por la edge `webhook-bot` hacia el **bot externo** (ver [07-integrat
 | BR-WA-003 | `pedido_listo` | Se carga/cambia la foto de un ítem | trigger `trigger_foto_sello_subida` | DB |
 | BR-WA-004 | `pedido_enviado` | La orden pasa a `Despachado` con seguimiento | trigger `trigger_envio_despachado` | DB |
 | BR-WA-005 | `sello_rehacer` | Se registra un Rehacer (cualquier motivo) | `registrarRehacer` | Servicio |
-| BR-WA-006 | `mockups_listos` | Mockup completado en la app | `MockupSlotCard` → `notifyMockupsReadyWhatsApp` | UI/Servicio |
+| BR-WA-006 | `mockups_listos` | Mockup completado en la app | ⚠️ Apagado desde 2026-12-18: el editor de muestras no lo llama ([Q-MOCK-004](../14-open-questions/comercial-web.md#q-mock-004)); servicio `notifyMockupsReadyWhatsApp` | UI/Servicio |
 | BR-WA-007 | `generador_muestras_contacto` | 10 min después de un mockup web sin compra (cooldown 7 días por teléfono, no excluido); o manual desde Comercial | trigger + cron `procesar_contactos_comerciales_pendientes` | DB |
 | BR-WA-008 | `seguimiento_cliente_recompra` | Cliente con 1 orden cerrada hace ≥2 meses, una vez | cron `procesar_seguimientos_clientes_pendientes` | DB |
 | BR-WA-009 | `accesorio_listo` | Accesorio (soldador/mango/base) pasa a `Hecho` y **todavía falta** otro ítem | trigger `trigger_accesorio_listo` → edge deja el tipo | DB / Edge |

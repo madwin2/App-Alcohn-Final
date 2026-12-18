@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
@@ -37,13 +38,53 @@ export type UploadCsvOutput = {
 
 let browserSingleton: Browser | null = null;
 
+function launchProxy(config: WorkerConfig['micorreo']):
+  | { server: string; username?: string; password?: string }
+  | undefined {
+  const server = config.proxyServer?.trim();
+  if (!server) return undefined;
+  const proxy: { server: string; username?: string; password?: string } = { server };
+  if (config.proxyUsername) proxy.username = config.proxyUsername;
+  if (config.proxyPassword) proxy.password = config.proxyPassword;
+  return proxy;
+}
+
 async function getBrowser(config: WorkerConfig['micorreo']): Promise<Browser> {
   if (browserSingleton?.isConnected()) return browserSingleton;
+  if (browserSingleton) {
+    await browserSingleton.close().catch(() => undefined);
+    browserSingleton = null;
+  }
+  const proxy = launchProxy(config);
+  if (proxy) {
+    console.log(`[micorreo] Playwright proxy: ${proxy.server}`);
+  } else {
+    console.warn(
+      '[micorreo] Sin MICORREO_PROXY_SERVER — reCAPTCHA v3 suele rechazar la IP del VPS (usá el túnel oficina)',
+    );
+  }
   browserSingleton = await chromium.launch({
     headless: config.headless,
     slowMo: config.slowMoMs,
+    proxy,
+    args: [
+      // reCAPTCHA v3 baja el score si detecta AutomationControlled.
+      '--disable-blink-features=AutomationControlled',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+    ],
+  });
+  browserSingleton.on('disconnected', () => {
+    browserSingleton = null;
   });
   return browserSingleton;
+}
+
+async function applyStealthInit(context: BrowserContext): Promise<void> {
+  await context.addInitScript(`
+    Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+    window.chrome = window.chrome || { runtime: {} };
+  `);
 }
 
 export async function closeBrowser(): Promise<void> {
@@ -51,6 +92,12 @@ export async function closeBrowser(): Promise<void> {
     await browserSingleton.close().catch(() => undefined);
     browserSingleton = null;
   }
+}
+
+async function saveStorageState(context: BrowserContext, workerConfig: WorkerConfig): Promise<void> {
+  await mkdir(path.dirname(workerConfig.storageStatePath), { recursive: true });
+  await context.storageState({ path: workerConfig.storageStatePath });
+  console.log(`[micorreo] storageState guardado en ${workerConfig.storageStatePath}`);
 }
 
 async function login(page: Page, config: WorkerConfig['micorreo']): Promise<void> {
@@ -150,15 +197,28 @@ export async function uploadCsvToMicorreo(
   await writeFile(csvPath, input.csvContent, 'utf8');
 
   const browser = await getBrowser(config);
-  const context: BrowserContext = await browser.newContext({
+  const contextOpts: Parameters<Browser['newContext']>[0] = {
     acceptDownloads: true,
     locale: 'es-AR',
-  });
+    timezoneId: 'America/Argentina/Buenos_Aires',
+    viewport: { width: 1400, height: 900 },
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+  };
+  if (existsSync(workerConfig.storageStatePath)) {
+    contextOpts.storageState = workerConfig.storageStatePath;
+    console.log(`[micorreo] reusando storageState ${workerConfig.storageStatePath}`);
+  }
+  const context: BrowserContext = await browser.newContext(contextOpts);
+  await applyStealthInit(context);
   const page = await context.newPage();
   page.setDefaultTimeout(config.timeoutMs);
 
   try {
     await login(page, config);
+    await saveStorageState(context, workerConfig).catch((err) => {
+      console.warn('[micorreo] no se pudo guardar storageState:', err);
+    });
     const upload = await uploadFileOnPage(
       page,
       config,

@@ -49,6 +49,7 @@ import {
   CLIENTE_PRUEBAS_APELLIDO,
   CLIENTE_PRUEBAS_NOMBRE,
   esPruebaCerrada,
+  ORDER_TYPE_DB,
   type OrderType,
 } from '@/lib/pedidos/tipoPedido';
 
@@ -1927,7 +1928,7 @@ export const getAvailableStampsForPhoto = async (): Promise<AvailableStampForPho
     // Obtener las órdenes con sus clientes
     const { data: ordenes, error: ordenesError } = await supabase
       .from('ordenes')
-      .select('id, fecha, cliente_id, clientes(id, nombre, apellido)')
+      .select('id, fecha, cliente_id, tipo_pedido, clientes(id, nombre, apellido)')
       .in('id', ordenIds);
 
     if (ordenesError) throw ordenesError;
@@ -1935,8 +1936,11 @@ export const getAvailableStampsForPhoto = async (): Promise<AvailableStampForPho
     // Crear un mapa de orden_id -> orden para acceso rápido
     const ordenesMap = new Map((ordenes || []).map((o: any) => [o.id, o]));
 
-    // Combinar los datos
-    return uniqueSellos.map((sello: any) => {
+    // Combinar los datos. Las pruebas internas no llevan foto al cliente:
+    // no se ofrecen para asignar.
+    return uniqueSellos
+      .filter((sello: any) => ordenesMap.get(sello.orden_id)?.tipo_pedido !== ORDER_TYPE_DB.PRUEBA)
+      .map((sello: any) => {
       const orden = ordenesMap.get(sello.orden_id);
       const cliente = orden?.clientes;
 

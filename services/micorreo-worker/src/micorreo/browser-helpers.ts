@@ -138,27 +138,54 @@ export async function readPortalFeedback(page: Page, timeoutMs: number): Promise
 }
 
 export function isLoginError(text: string): boolean {
-  if (isTransientSessionError(text)) return false;
+  if (isSecurityVerificationError(text) || isTransientSessionError(text)) return false;
   return /credencial|contrase[nñ]a.*incorrect|usuario.*incorrect|inv[aá]lid.*contrase/i.test(text);
+}
+
+/** reCAPTCHA v3 rechazado (común en Chromium headless / IP datacenter). */
+export function isSecurityVerificationError(text: string): boolean {
+  return (
+    /verificaci[oó]n de seguridad/i.test(text) ||
+    /RecaptchaRejected/i.test(text) ||
+    /no pudimos validar la verificaci/i.test(text)
+  );
+}
+
+/**
+ * Google no pudo cargar reCAPTCHA en el navegador del worker. No es un desafío de MiCorreo:
+ * es la conexión (el worker sale por el túnel de la oficina) que no llegó a Google.
+ */
+export function isRecaptchaUnreachable(text: string): boolean {
+  return /no fue posible conectarse al servicio de recaptcha|could not connect to the recaptcha service/i.test(
+    text,
+  );
 }
 
 /** MiCorreo a veces falla el 1.er intento si ya hay sesión abierta en otro lado. */
 export function isTransientSessionError(text: string): boolean {
+  if (isSecurityVerificationError(text)) return false;
   return (
     /sesi[oó]n.*(abierta|activa|otra|existe|iniciada|duplicada)/i.test(text) ||
     /tiene una sesi[oó]n activa|cerrar[aá] su sesi[oó]n anterior/i.test(text) ||
     /ya ten[eé]s una sesi[oó]n|sesi[oó]n en otro|usuario.*conectado|cerr[aá].*la otra sesi[oó]n/i.test(text) ||
+    /AnotherSessionActive/i.test(text) ||
     /error al (ingresar|iniciar|procesar)/i.test(text) ||
-    /intent[aá].*nuevamente|reintent/i.test(text) ||
     /servicio no se encuentra disponible/i.test(text)
   );
 }
 
 export function isLikelyLoggedIn(url: string, bodyText: string): boolean {
-  if (/login|ingres[aá]|public\/?$/i.test(url) && /ingres[aá] a tu cuenta/i.test(bodyText)) {
-    return false;
+  // Landing / login del portal renovado (SPA MUI) o legacy.
+  if (
+    /\/(landing|login)\/?$/i.test(url) ||
+    (/login|ingres[aá]|public\/?$/i.test(url) && /ingres[aá] a tu cuenta/i.test(bodyText))
+  ) {
+    if (/ingres[aá] a tu cuenta/i.test(bodyText)) return false;
   }
+  // "Nuevo envío" aparece en el header también deslogueado: no usarlo solo.
   return (
-    /cerrar sesi[oó]n|mi cuenta|nuevo env[ií]o|env[ií]o masivo|hola,|dashboard/i.test(bodyText)
+    /cerrar sesi[oó]n|mi saldo|mis env[ií]os|hola,\s*\w|dashboard|listadooperaciones/i.test(
+      bodyText,
+    )
   );
 }

@@ -65,7 +65,7 @@ Abajo aparecen los supuestos del cálculo: qué fijos todavía no se cargaron (s
 Los costos por unidad con los que la app calcula el costo de cada ítem:
 
 - **Ítems terminados**: soldadores, base, mango de golpe.
-- **Bronce / planchuela ($ por cm)**: por tamaño de planchuela.
+- **Bronce / planchuela ($ por cm)**: por tamaño de planchuela (12, 20, 25, 40, 63 y 100 mm). Se cargan **sin IVA** cuando la compra viene con Factura A a la CUIT de Alcohn. La de 100 mm es para sellos que no entran en la de 63.
 - **Packaging**: tubos, caja de abecedario.
 - **Piezas — sello**: mango de madera, varilla, prisionero, amortización de la fresa, pérdida de corte.
 - **Piezas — abecedario**: soporte, material.

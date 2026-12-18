@@ -93,6 +93,7 @@ const GRUPOS_FABRICACION: Array<{ titulo: string; campos: CampoFabricacion[] }> 
       { key: 'planchuela25', label: '25 mm' },
       { key: 'planchuela40', label: '40 mm' },
       { key: 'planchuela63', label: '63 mm' },
+      { key: 'planchuela100', label: '100 mm', hint: 'Sellos con lado menor de más de 6,3 cm' },
     ],
   },
   {

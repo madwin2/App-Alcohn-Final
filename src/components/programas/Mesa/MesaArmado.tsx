@@ -81,7 +81,7 @@ const isDirty = (p: MesaProgram) => JSON.stringify(p.doc) !== JSON.stringify(p.s
  */
 export function MesaArmado({
   machine, onMachine, programs, programId, onProgram, onNewProgram, queue, soldSizes, stampInfo = {}, today, machinesFor,
-  legacyAspire, checking, onChange, onSave, onAspire, onFabricated, onStart, starting = false, onSetup, onOpenBoard, onOpenHistory, onEditProgram, onDeleteProgram, broncePiezas,
+  legacyAspire, checking, onChange, onSave, onAspire, onFabricated, onStart, starting = false, onSetup, onOpenBoard, onOpenHistory, onEditProgram, onDeleteProgram, broncePiezas, onSaveVector,
 }: {
   machine: PreparationMachine;
   onMachine: (m: PreparationMachine) => void;
@@ -119,6 +119,11 @@ export function MesaArmado({
   onOpenBoard?: () => void;
   /** Largos de las piezas de bronce útiles por ancho (stock); solo informativo. */
   broncePiezas?: Partial<Record<number, number[]>>;
+  /**
+   * Guarda el vector corregido en el sello (el que ve Producción y el que se
+   * usa si se rehace). Sin esto (simulaciones), queda solo en el programa.
+   */
+  onSaveVector?: (input: { selloId: string; name: string; svg: string; original: string; previousUrl: string; fabricationMm: { widthMm: number; heightMm: number }; recipe: Recipe }) => Promise<void>;
 }) {
   // Mensajes en la pantalla (los toasts tapaban el botón principal).
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -590,12 +595,24 @@ export function MesaArmado({
 
       <FresaCheckDialog open={!!fresa} onOpenChange={(o) => { if (!o) setFresa(null); }} title={fresaStamp?.name ?? ''} svgText={fresa?.svg ?? null} startEditing={!!fresa?.edit}
         target={fresaStamp ? { mode: 'fabricacion', longSideMm: Math.max(fresaStamp.widthMm, fresaStamp.heightMm), stampType: fresaStamp.recipe, alimento: fresaStamp.recipe === 'ALIMENTO' } : null}
-        applyLabel="Usar en este programa" applyHint="Conserva lo vendido; el vector corregido queda solo en este programa."
-        onApply={(svgText, _fix, opts) => {
+        applyLabel={onSaveVector && !fresa?.machined ? 'Usar y guardar en el sello' : 'Usar en este programa'}
+        applyHint={onSaveVector && !fresa?.machined
+          ? 'Reemplaza el vector del sello: lo ve Producción y es el que se usa de acá en adelante (también si se rehace).'
+          : 'El vector corregido queda solo en este programa (viene de la geometría de Aspire, no se puede guardar en el sello).'}
+        onApply={async (svgText, _fix, opts) => {
           if (!fresaStamp || !fresa || !doc) return;
           const w = opts.fabricationMm.widthMm, h = opts.fabricationMm.heightMm;
           apply(updateStampGeometry(doc, fresaStamp.instanceId, { vectorSvg: svgText, vectorAlreadyMachined: fresa.machined,
             widthMm: fresa.machined ? w : Math.min(w, h), heightMm: fresa.machined ? h : Math.max(w, h), sourceWidthMm: w, sourceHeightMm: h }));
+          // Lo editado desde Aspire está espejado y girado: no es el vector del sello.
+          if (!onSaveVector || fresa.machined) return;
+          try {
+            await onSaveVector({ selloId: fresaStamp.selloId, name: fresaStamp.name, svg: svgText, original: fresa.svg, previousUrl: fresaStamp.sourceUrl,
+              fabricationMm: { widthMm: w, heightMm: h }, recipe: fresaStamp.recipe });
+            setNotice({ text: 'Vector guardado en el sello', tone: 'ok' });
+          } catch (e) {
+            setNotice({ text: `Quedó en el programa, pero no se pudo guardar en el sello${e instanceof Error ? `: ${e.message}` : ''}`, tone: 'error' });
+          }
         }} />
     </div>
   );

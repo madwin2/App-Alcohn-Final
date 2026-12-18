@@ -36,7 +36,7 @@ El script `scripts/seed-economia-resumen-excel.mjs` (dry-run por defecto; `--wri
 - **Fijos**: sueldos (una fila por usuario, con aguinaldo calculado), monotributos, contador, alquiler, seguro, crédito, servicios (electricidad, agua, internet).
 - **Extras**: publicidad, envíos, inversiones de la empresa, compra de dólares, gastos varios, automatizaciones, remodelaciones, impuestos, inversiones en Cyprea.
 - **Resumen histórico**: meses viejos pueden tener solo `gastos_reales` + publicidad/dólares/inversión (sin inventar sueldos). En `/gastos` se muestra un aviso y el total proyectado usa `gastos_reales`.
-- **Parámetros de fabricación** (costos unitarios): soldadores, base, mango de golpe, amortización de fresa, precio por cm de planchuela (12/20/25/40/63 mm), tubo, caja ABC, mango de madera, varilla, prisionero, soporte ABC, cm de material de abecedario (letras y set de números `abcCmNumeros` ≈ 15 cm de planchuela 12,7), pérdida de corte. "Guardar en Supabase" **inserta una nueva versión** en `fabricacion_parametros` con "vigente desde"; los ítems nuevos se costean con la versión vigente a su `created_at`.
+- **Parámetros de fabricación** (costos unitarios): soldadores, base, mango de golpe, amortización de fresa, precio por cm de planchuela (12/20/25/40/63/100 mm; **sin IVA**, POL-109), tubo, caja ABC, mango de madera, varilla, prisionero, soporte ABC, cm de material de abecedario (letras y set de números `abcCmNumeros` ≈ 15 cm de planchuela 12,7), pérdida de corte. "Guardar en Supabase" **inserta una nueva versión** en `fabricacion_parametros` con "vigente desde"; los ítems nuevos se costean con la versión vigente a su `created_at`.
 
 ⚠️ Guardar parámetros desde Gastos **no copia** las claves `largoMaximoPlanchuelaMm_C/G/XL` (no están en `VariableCostsState`), así que la nueva versión las pierde y Programas vuelve a los valores por defecto (hoy coinciden). [AUD-INC-011](../../audits/inconsistencias.md#aud-inc-011).
 
@@ -48,9 +48,15 @@ El script `scripts/seed-economia-resumen-excel.mjs` (dry-run por defecto; `--wri
 | Mango de golpe | precio mango de golpe |
 | Base remachadora | precio base + amortización |
 | Abecedario | amortización + soporte + mango madera + varilla + prisionero + caja + tubo + (cm material × precio planchuela 12) — 40 cm si una caja de letras, 80 si ambas |
-| Sello | amortización + mango madera + varilla + prisionero + tubo + (lado mayor + pérdida) × precio por cm de la planchuela según lado menor |
+| Sello | amortización + mango madera + varilla + prisionero + tubo + (lado mayor + pérdida) × precio por cm de la planchuela según lado menor (≤1,2 → 12 · ≤1,8 → 20 · ≤2,5 → 25 · ≤4 → 40 · ≤6,3 → 63 · más → **100**) |
 
 Margen = valor − costo (por ítem y por orden).
+
+### Planchuela 100 y costos del proveedor nuevo (2026-12-17)
+
+- Proveedor nuevo de bronce (factura de dic-2026). $/cm = total del renglón ÷ cm comprados, **sin IVA** (POL-109). Versión «vigente desde» **2026-12-22 00:00** (`migration_planchuela_100_costo.sql`): 12 → 299 · 20 → 582 · 25 → 785 · 40 → 1.328 · 63 → 1.993 · **100 → 3.019**.
+- **Planchuela 100×12** (material nuevo): para sellos que no entran en la de 63 (lado menor > 6,3 cm). Clave `planchuela100`; si una versión no la tiene, el trigger usa el precio de 63.
+- ⚠️ Solo costo: en `bronce_consumo` / `sellos.tipo_planchuela` esos sellos siguen como **63** porque Stock (`bronce_*`) y Programas (`material.ts`, máquina XL) todavía no conocen la de 100.
 
 ## Gastos automáticos y Mes en curso (Etapa 1 de control de gastos, 2026-10)
 

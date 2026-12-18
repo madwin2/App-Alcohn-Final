@@ -16,7 +16,9 @@ function isStillChecked(s: StampPlacement, svg: string): boolean {
 export async function checkPreparation(document: PreparationDocument, observation?: PreparationObservation | null): Promise<PreparationDocument> {
   const stamps = [];
   for (const s of document.stamps) {
-    const mode = s.fine?.mode ?? 'auto';
+    // Por defecto, repaso completo: más seguro que dejar algo sin la 0,2.
+    // El análisis igual queda guardado para recomendar el parcial.
+    const mode = s.fine?.mode ?? 'whole';
     if (s.excluded) { stamps.push(s); continue; }
     const actual = observation?.stamps.find((a) => a.instanceId === s.instanceId);
     const base = { mode, scope: s.fine?.scope ?? 'full' as const, widthMm: s.widthMm, heightMm: s.heightMm, recipe: s.recipe, analysisVersion: FRESA_ANALYSIS_VERSION };

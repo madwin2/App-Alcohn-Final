@@ -27,6 +27,7 @@ import { ClienteDetailDialog } from '@/components/comercial/ClienteDetailDialog'
 import { ComercialConfirmPagoDialog } from '@/components/comercial/ComercialConfirmPagoDialog';
 import { ComercialExcludeDialog } from '@/components/comercial/ComercialExcludeDialog';
 import { VentasOrigenWebPanel } from '@/components/comercial/VentasOrigenWebPanel';
+import { ComercialNav } from '@/components/comercial/ComercialNav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -217,7 +218,7 @@ export default function ComercialPage() {
       });
       toast({
         title: 'Registro excluido',
-        description: 'Ya no aparece en Comercial Web ni en las métricas.',
+        description: 'Ya no aparece en Comercial ni en las métricas.',
       });
       setExcludeOpen(false);
       await load(true);
@@ -315,8 +316,9 @@ export default function ComercialPage() {
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <Globe className="size-7 text-primary" />
-              <h1 className="text-2xl font-semibold tracking-tight">Comercial Web</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">Comercial</h1>
             </div>
+            <ComercialNav className="self-start" />
             <p className="max-w-2xl text-sm text-muted-foreground">
               Embudo completo de la tienda: tráfico, contactos, mockups, checkouts y ventas. Listas accionables
               para remarketing por WhatsApp. Podés excluir pruebas con el ícono de papelera — dejan de contar en las

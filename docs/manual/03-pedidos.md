@@ -45,7 +45,7 @@ Arriba a la derecha, de izquierda a derecha:
 ### Qué pedidos se ven
 
 - Por defecto, los pedidos de los **últimos 6 meses**, más los pedidos más viejos que **todavía no se despacharon**.
-- Los pedidos de la tienda web **solo aparecen cuando están pagados**. Los que no se pagaron se ven en [Comercial Web](10-comercial-web.md).
+- Los pedidos de la tienda web **solo aparecen cuando están pagados**. Los que no se pagaron se ven en [Comercial](10-comercial.md).
 - La tabla se actualiza sola cuando otra persona cambia algo (tarda un par de segundos).
 
 ## La tabla
@@ -202,7 +202,7 @@ La foto es la prueba para el cliente de que su sello está listo y el pedido de 
 
 1. Tocá **Subir Fotos**.
 2. **Seleccionar Fotos** y elegí todas las fotos del día.
-3. Para cada foto, en **Asignar a sello:** elegí a qué sello corresponde. Solo aparecen sellos **Hecho**, con venta **Señado** y **sin foto**.
+3. Para cada foto, en **Asignar a sello:** elegí a qué sello corresponde. Solo aparecen sellos **Hecho**, con venta **Señado** y **sin foto**. Las pruebas internas (pedidos tipo Prueba) no aparecen.
 4. Tocá **Asignar Foto** en cada una, o asigná todas juntas.
 
 - Si cerrás la ventana antes de asignar, las fotos **quedan guardadas** como **Foto pendiente** para la próxima vez.

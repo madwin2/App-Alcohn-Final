@@ -70,3 +70,7 @@ Ver [storage.md](storage.md).
 ## 5. Nombres inconsistentes
 
 Ver [inconsistencias-de-nombres.md](inconsistencias-de-nombres.md) — **leer antes de escribir queries**: "sello" no siempre es un sello, `ancho` es el lado mayor, los estados de la orden mezclan venta y envío, etc.
+
+## Facturación (diseñada, sin aplicar)
+
+`facturas` y `clientes_fiscales` → [entidades/factura.md](entidades/factura.md).

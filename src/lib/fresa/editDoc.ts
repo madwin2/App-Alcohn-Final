@@ -326,13 +326,53 @@ export function pathToD(path: EPath): string {
   return path.subs.map(subToD).join('');
 }
 
-/** SVG del modelo: misma medida (width/height/viewBox) que el original. */
+/** Cambia el número de una medida SVG ("50mm", "120") manteniendo la unidad. */
+function scaleLength(len: string, f: number): string {
+  const m = /^\s*([0-9]*\.?[0-9]+(?:e[-+]?\d+)?)(.*)$/i.exec(len);
+  if (!m) return len;
+  return `${+(parseFloat(m[1]) * f).toFixed(4)}${m[2].trim()}`;
+}
+
+/**
+ * Marco del SVG: el del original, agrandado si lo editado se sale (al separar
+ * o estirar letras). Si no, lo que queda afuera del rectángulo se corta al
+ * mostrarlo. La escala (unidades por mm) no cambia: width/height crecen igual.
+ */
+export function fittedFrame(doc: EditDoc): Pick<EditDoc, 'width' | 'height' | 'viewBox'> {
+  const keep = { width: doc.width, height: doc.height, viewBox: doc.viewBox };
+  let vb = doc.viewBox?.trim().split(/[\s,]+/).map(Number) ?? null;
+  if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n))) {
+    const w = parseFloat(doc.width ?? '');
+    const h = parseFloat(doc.height ?? '');
+    if (!(w > 0) || !(h > 0)) return keep;
+    vb = [0, 0, w, h];
+  }
+  const [x, y, w, h] = vb;
+  if (!(w > 0) || !(h > 0)) return keep;
+  const b = docBounds(doc, Math.max(w, h) / 5000);
+  if (!b) return keep;
+  const eps = Math.max(w, h) * 1e-6;
+  if (b.minX >= x - eps && b.minY >= y - eps && b.maxX <= x + w + eps && b.maxY <= y + h + eps) return keep;
+  const nx = Math.min(x, b.minX);
+  const ny = Math.min(y, b.minY);
+  const nw = Math.max(x + w, b.maxX) - nx;
+  const nh = Math.max(y + h, b.maxY) - ny;
+  const r = (n: number) => +n.toFixed(4);
+  return {
+    viewBox: `${r(nx)} ${r(ny)} ${r(nw)} ${r(nh)}`,
+    width: doc.width ? scaleLength(doc.width, nw / w) : null,
+    height: doc.height ? scaleLength(doc.height, nh / h) : null,
+  };
+}
+
+/** SVG del modelo: misma medida (width/height/viewBox) que el original, agrandada si lo editado se sale. */
 export function serializeEditDoc(doc: EditDoc): string {
+  const frame = fittedFrame(doc);
   const attrs = [
     'xmlns="http://www.w3.org/2000/svg"',
-    doc.width ? `width="${doc.width}"` : '',
-    doc.height ? `height="${doc.height}"` : '',
-    doc.viewBox ? `viewBox="${doc.viewBox}"` : '',
+    frame.width ? `width="${frame.width}"` : '',
+    frame.height ? `height="${frame.height}"` : '',
+    frame.viewBox ? `viewBox="${frame.viewBox}"` : '',
     'version="1.1"',
   ]
     .filter(Boolean)
@@ -504,6 +544,14 @@ export function scaleRefsAt(doc: EditDoc, refs: SubRef[], f: number, cx: number,
   return mapPoints(doc, refs, (p) => ({ x: cx + (p.x - cx) * f, y: cy + (p.y - cy) * f }));
 }
 
+/**
+ * Escala libre (puede deformar: ancho y alto por separado) alrededor de
+ * (cx, cy): tiradores de los lados, o de las esquinas con Shift.
+ */
+export function scaleRefsXY(doc: EditDoc, refs: SubRef[], fx: number, fy: number, cx: number, cy: number): EditDoc {
+  return mapPoints(doc, refs, (p) => ({ x: cx + (p.x - cx) * fx, y: cy + (p.y - cy) * fy }));
+}
+
 /** Saca sub-trayectos (y los caminos que queden vacíos). */
 export function removeRefs(doc: EditDoc, refs: SubRef[]): EditDoc {
   const kill = new Set(refs.map(refKey));
@@ -596,6 +644,55 @@ export function offsetPieces(
   const firstNewPath = next.paths.length;
   for (const subs of results) next.paths.push({ fillRule: 'nonzero', subs });
   // Las rectas del offset salen partidas en varios tramos: se juntan.
+  const refs = results.flatMap((subs, k) => subs.map((_, si) => ({ path: firstNewPath + k, sub: si })));
+  next = removeRedundant(next, (tolMm * 0.2) / mmPerUnit, refs).doc;
+  return { doc: next, firstNewPath };
+}
+
+/** Un agujero (recorte interno) de una pieza: su contorno y la pieza que lo tiene. */
+export interface HoleRef {
+  piece: EditPiece;
+  ref: SubRef;
+}
+
+/**
+ * Offset de agujeros sueltos, sin tocar el contorno de afuera ni los otros
+ * agujeros de la pieza. `deltaMm` sigue el sentido de la pieza: > 0 engorda
+ * lo negro (el agujero se achica), < 0 lo afina (el agujero se agranda).
+ * Cada pieza tocada se rehace desde su región. Null si no queda nada.
+ */
+export function offsetHoles(
+  doc: EditDoc,
+  holes: HoleRef[],
+  deltaMm: number,
+  mmPerUnit: number,
+  tolMm = 0.01,
+): { doc: EditDoc; firstNewPath: number } | null {
+  if (!holes.length || !deltaMm) return null;
+  const flatTol = tolMm / 3 / mmPerUnit;
+  const d = Math.round(Math.abs(deltaMm) * UM);
+  const byPiece = new Map<EditPiece, SubRef[]>();
+  for (const h of holes) byPiece.set(h.piece, [...(byPiece.get(h.piece) ?? []), h.ref]);
+  const results: ESub[][] = [];
+  for (const [piece, refs] of byPiece) {
+    let region = pieceRegion(doc, piece, mmPerUnit, tolMm);
+    for (const r of refs) {
+      const sub = doc.paths[r.path]?.subs[r.sub];
+      if (!sub) continue;
+      const solid = union([toPath64(flattenSub(sub, flatTol), mmPerUnit)]);
+      if (deltaMm < 0) region = difference(region, offsetRegion(solid, d));
+      else region = union(region, difference(solid, offsetRegion(solid, -d)));
+    }
+    const comps = components(region).filter((c) => c.areaUm2 >= SLIVER_UM2);
+    for (const c of comps) {
+      const subs = regionSubs(c.paths, mmPerUnit, tolMm);
+      if (subs.length) results.push(subs);
+    }
+  }
+  if (!results.length) return null;
+  let next = removeRefs(doc, [...byPiece.keys()].flatMap((p) => p.refs));
+  const firstNewPath = next.paths.length;
+  for (const subs of results) next.paths.push({ fillRule: 'nonzero', subs });
   const refs = results.flatMap((subs, k) => subs.map((_, si) => ({ path: firstNewPath + k, sub: si })));
   next = removeRedundant(next, (tolMm * 0.2) / mmPerUnit, refs).doc;
   return { doc: next, firstNewPath };

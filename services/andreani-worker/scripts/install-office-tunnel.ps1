@@ -131,6 +131,12 @@ try {
   & icacls $Key /setowner "*S-1-5-18" | Out-Null
 
   if (-not $shared) {
+    # Clave que quedó de una instalación anterior sin su .pub: se reconstruye.
+    if (-not (Test-Path "$Key.pub")) {
+      $derived = (& ssh-keygen -y -f $Key) -join ''
+      if (-not $derived) { throw "No se pudo leer la clave $Key (borrala y volvé a instalar)." }
+      Set-Content -Path "$Key.pub" -Value "$derived alcohn-tunel-$env:COMPUTERNAME" -Encoding ASCII
+    }
     $pub = (Get-Content "$Key.pub" -Raw).Trim()
     $line = "restrict,port-forwarding,permitlisten=`"127.0.0.1:$RemoteSocksPort`",permitopen=`"127.0.0.1:1`",command=`"/bin/false`" $pub"
     Set-Content -Path $AuthLine -Value $line -Encoding ASCII

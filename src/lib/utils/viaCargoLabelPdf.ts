@@ -25,7 +25,7 @@ export const VIA_CARGO_REMITENTE = {
   domicilio: 'Alberti 1254',
   localidad: 'Mar del Plata',
   codigoPostal: '7600',
-  telefono: '5492234468196',
+  telefono: '5492236209554',
   email: 'julian.475@hotmail.com',
 } as const;
 

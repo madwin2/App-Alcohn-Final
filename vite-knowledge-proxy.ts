@@ -107,3 +107,27 @@ export function knowledgeDevProxy(env: Record<string, string>): Plugin {
     },
   };
 }
+
+/** En `npm run dev`, ejecuta `api/mockup-web.js` (puente al generador de muestras de la web). */
+export function mockupWebDevProxy(env: Record<string, string>): Plugin {
+  return {
+    name: 'mockup-web-dev-proxy',
+    configureServer(server) {
+      for (const [key, value] of Object.entries(env)) {
+        if (value != null && process.env[key] == null) process.env[key] = value;
+      }
+      server.middlewares.use('/api/mockup-web', async (req, res) => {
+        try {
+          const body = await readJsonBody(req);
+          const handlerUrl = pathToFileURL(path.resolve(server.config.root, 'api/mockup-web.js')).href;
+          const mod = await import(`${handlerUrl}?t=${Date.now()}`);
+          await mod.default(Object.assign(req, { body }), makeRes(res));
+        } catch (error) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ success: false, error: { message: error instanceof Error ? error.message : 'Error en proxy' } }));
+        }
+      });
+    },
+  };
+}

@@ -50,7 +50,7 @@ export function ComercialExcludeDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Excluir de Comercial Web</DialogTitle>
+          <DialogTitle>Excluir de Comercial</DialogTitle>
           <DialogDescription>
             {entityLabel ? (
               <>

@@ -6,7 +6,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils/cn';
 import {
+  cancelarTrabajosFresa,
   corregirYSimplificar,
+  FRESA_CANCELADO,
   resultadoManual,
   zonasCorregibles,
   type FresaFixResult,
@@ -363,11 +365,22 @@ export function FresaCheckDialog({
     }
   };
 
-  const runFix = async () => {
+  /** Lugares corregibles dentro del grupo elegido (para corregir de a uno). */
+  const selectedZoneIds = useMemo(() => {
+    if (!report?.check || !selectedGroup) return [];
+    const b = selectedGroup.bounds;
+    const pad = Math.max(b.maxX - b.minX, b.maxY - b.minY) * 0.1;
+    const ids = new Set(fixableZoneIds);
+    return report.check.zones
+      .filter((z) => ids.has(z.id) && z.bounds.minX <= b.maxX + pad && z.bounds.maxX >= b.minX - pad && z.bounds.minY <= b.maxY + pad && z.bounds.maxY >= b.minY - pad)
+      .map((z) => z.id);
+  }, [report, selectedGroup, fixableZoneIds]);
+
+  const runFix = async (only?: string[]) => {
     if (!report || !svgText) return;
     setFixing(true);
     try {
-      const res = await corregirYSimplificar(svgText, report, fixableZoneIds);
+      const res = await corregirYSimplificar(svgText, report, only ?? fixableZoneIds);
       if (!res) {
         toast({ title: 'No hay nada para corregir ni simplificar sin cambiar el diseño.' });
         return;
@@ -377,6 +390,10 @@ export function FresaCheckDialog({
       setDiff(true);
       setSelected(null);
     } catch (error) {
+      if (error instanceof Error && error.message === FRESA_CANCELADO) {
+        toast({ title: 'Corrección cancelada', description: 'Podés corregir un lugar por vez: elegilo en la lista y tocá «Corregir solo este lugar».' });
+        return;
+      }
       toast({
         title: 'No se pudo corregir',
         description: error instanceof Error ? error.message : undefined,
@@ -696,6 +713,23 @@ export function FresaCheckDialog({
                     {fixing ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Wand2 className="mr-2 size-4" />}
                     {fixing ? 'Corrigiendo…' : report?.status === 'ok' ? 'Simplificar nodos' : 'Corregir automáticamente'}
                   </Button>
+                  {fixing ? (
+                    <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => cancelarTrabajosFresa()}>
+                      Cancelar
+                    </Button>
+                  ) : selectedZoneIds.length && report?.status === 'revisar' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => void runFix(selectedZoneIds)}
+                      title="Corrige solo el lugar elegido en la lista: más rápido en diseños con mucho detalle"
+                    >
+                      <Wand2 className="mr-2 size-4" />
+                      Corregir solo este lugar
+                    </Button>
+                  ) : null}
                   <p className="text-[11px] leading-snug text-muted-foreground">
                     Separa las letras que están muy juntas moviéndolas enteras (respeta la alineación), y agranda en
                     paralelo los ojos y ranuras chicas sin dejar trazos de menos de 0,4 mm. Los ángulos en punta no

@@ -31,7 +31,7 @@ A la izquierda está el menú. Está achicado (solo íconos): pasá el mouse por
 | **Envíos** | Datos de envío, etiquetas y despachos ([capítulo 7](07-envios.md)) |
 | **Stock** | Insumos ([capítulo 8](08-stock.md)) |
 | **Mockups** | Generador de mockups ([capítulo 9](09-mockups.md)) |
-| **Comercial Web** | Lo que llega de la tienda web ([capítulo 10](10-comercial-web.md)) |
+| **Comercial** | Lo que llega de la tienda web ([capítulo 10](10-comercial.md)) |
 | **Innovación** | Tablero de proyectos ([capítulo 11](11-innovacion.md)) |
 | **Vectorización** | Diseños a vector ([capítulo 4](04-vectorizacion.md)) |
 | **Producción** | Tabla de sellos para fabricar ([capítulo 6](06-produccion.md)) |
@@ -51,7 +51,7 @@ Algunas opciones muestran un número rojo:
 |---|---|
 | **Pedidos** | Pedidos recientes (entre los últimos 50) que tienen algún sello sin archivo base ni vector. Es un recordatorio de que falta el diseño |
 | **Programas** | Sellos listos para programar (con vector) que todavía no están en ningún programa y son **prioritarios** o tienen **fecha límite en 3 días o menos** |
-| **Comercial Web** | Pagos nuevos de la tienda web desde la última vez que entraste a Comercial Web. Se borra al entrar |
+| **Comercial** | Pagos nuevos de la tienda web desde la última vez que entraste a Comercial. Se borra al entrar |
 
 ## La campanita (notificaciones)
 

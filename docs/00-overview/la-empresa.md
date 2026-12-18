@@ -209,7 +209,7 @@ Conclusiones del análisis de clientes: la mayoría **no son profesionales**; mu
 **[Hoy]** ([Q-EMP-005](../14-open-questions/empresa.md#q-emp-005)):
 
 - **Web y pago seguro**: existe la tienda web (Next.js, pago con tarjeta con +15 %, [POL-003](../04-business-rules/politicas-confirmadas.md)).
-- **Facturación**: se emite **Factura C**, **solo cuando el cliente la pide**. Se está evaluando pasar a **Responsable Inscripto** (Factura A).
+- **Facturación**: hasta 2026-11 se emitía **Factura C**, **solo cuando el cliente la pedía**. **Desde 2026-12-01 Alcohn es Responsable Inscripto** (Factura A y B); la conexión con ARCA está en diseño → [`PLAN_FACTURACION_ARCA.md`](../../PLAN_FACTURACION_ARCA.md), preguntas [Q-FAC](../14-open-questions/facturacion.md).
 - **Google**: hay ficha con **~100 reseñas**. La reseña se pide **solo a los clientes que escriben contentos**, no a todos (por las dudas).
 - **MercadoLibre**: hay publicaciones, **sin publicidad**; casi no se vende por ahí.
 - **Revendedores, escuelas, influencers**: no hay revendedores ni acuerdos; casi nada con influencers.
@@ -265,7 +265,7 @@ Contrastado con **[Hoy]**:
 | Segundo CNC, primer y segundo empleado | Hechos (dos CNC, tres empleados) |
 | Nuevo sistema de envíos | MiCorreo + Andreani integrados en Alcohn AI; despacho casi diario |
 | Aparecer en Google, comentarios positivos | Ficha con ~100 reseñas; se piden solo a clientes contentos |
-| Facturación | Parcial: Factura C a pedido; evaluando Responsable Inscripto |
+| Facturación | Responsable Inscripto desde 2026-12-01; facturación electrónica con ARCA en diseño (`PLAN_FACTURACION_ARCA.md`) |
 | MercadoLibre | Parcial: publicaciones sin publicidad, casi sin ventas |
 | Diseño de componentes y packaging, terminación premium | No hecho; interés vigente |
 | Reventa, instituciones educativas, influencers | No hecho |

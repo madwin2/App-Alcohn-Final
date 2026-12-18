@@ -11,6 +11,8 @@ export type VariableCostsState = {
   planchuela25: number;
   planchuela40: number;
   planchuela63: number;
+  /** Planchuela 100×12 (sellos con lado menor > 6,3 cm). Sin la clave, el trigger usa el precio de 63. */
+  planchuela100: number;
   tubo: number;
   cajaAbc: number;
   mangoMadera: number;
@@ -35,6 +37,7 @@ export const DEFAULT_VARIABLE_COSTS: VariableCostsState = {
   planchuela25: 690,
   planchuela40: 1015,
   planchuela63: 2190,
+  planchuela100: 3019,
   tubo: 1100,
   cajaAbc: 4000,
   mangoMadera: 860,

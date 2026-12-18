@@ -17,7 +17,7 @@ Manual para el equipo de Alcohn: qué hay en cada pantalla, para qué sirve cada
 | 7 | [Envíos](07-envios.md) | Datos de envío, etiquetas de Correo y Andreani, despachos | Logística, Ventas |
 | 8 | [Stock](08-stock.md) | Insumos, reposición, consumo de bronce | Logística, Producción |
 | 9 | [Mockups](09-mockups.md) | Mostrarle al cliente cómo queda su diseño marcado | Ventas |
-| 10 | [Comercial Web](10-comercial-web.md) | Pedidos y contactos que llegan de la tienda web | Ventas |
+| 10 | [Comercial](10-comercial.md) | Pedidos y contactos que llegan de la tienda web | Ventas |
 | 11 | [Innovación](11-innovacion.md) | Tablero de proyectos e ideas | Todos |
 | 12 | [Precios](12-precios.md) | Lista de precios | Julián |
 | 13 | [Economía y Gastos](13-economia-y-gastos.md) | Números del negocio | Julián |
@@ -110,7 +110,7 @@ La app le manda WhatsApp al cliente en estos momentos. **No hace falta mandarlos
 | Se sube la foto de un ítem | Foto del sello terminado y cuánto falta pagar |
 | Un ítem pasa a Rehacer | Aviso de que se va a rehacer (siempre, por transparencia) |
 | El pedido pasa a Despachado con número de seguimiento | Número y link de seguimiento |
-| Mockup pedido desde la web, recompra a los 2 meses | Mensajes comerciales automáticos (ver [Comercial Web](10-comercial-web.md)) |
+| Mockup pedido desde la web, recompra a los 2 meses | Mensajes comerciales automáticos (ver [Comercial](10-comercial.md)) |
 
 ## Cómo está escrito este manual
 

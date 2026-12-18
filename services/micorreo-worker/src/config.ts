@@ -25,20 +25,32 @@ export function loadConfig() {
     workerRoot,
     process.env.MICORREO_ARTIFACTS_DIR?.trim() || './artifacts',
   );
+  const storageStatePath = path.resolve(
+    workerRoot,
+    process.env.MICORREO_STORAGE_STATE_PATH?.trim() || './data/storage-state.json',
+  );
 
   return {
     port: Number(process.env.PORT || 8787),
     apiKey: process.env.WORKER_API_KEY?.trim() || '',
+    storageStatePath,
     micorreo: {
       user: process.env.MICORREO_USER?.trim() || '',
       password: process.env.MICORREO_PASSWORD?.trim() || '',
-      loginUrl: process.env.MICORREO_LOGIN_URL?.trim() || 'https://www.correoargentino.com.ar/MiCorreo/public/',
+      // Portal renovado (ago 2026): la URL vieja /MiCorreo/public/ redirige a /landing (SPA MUI).
+      loginUrl:
+        process.env.MICORREO_LOGIN_URL?.trim() ||
+        'https://micorreo.correoargentino.com.ar/landing',
       uploadUrl:
         process.env.MICORREO_UPLOAD_URL?.trim() ||
         'https://www.correoargentino.com.ar/MiCorreo/public/enviosMasivos',
       headless: (process.env.MICORREO_HEADLESS ?? 'true').toLowerCase() !== 'false',
       timeoutMs: Number(process.env.MICORREO_TIMEOUT_MS || 60_000),
       slowMoMs: Number(process.env.MICORREO_SLOW_MO_MS || 0),
+      // Misma idea que Andreani: IP datacenter → reCAPTCHA Rejection. SOCKS oficina.
+      proxyServer: process.env.MICORREO_PROXY_SERVER?.trim() || '',
+      proxyUsername: process.env.MICORREO_PROXY_USERNAME?.trim() || '',
+      proxyPassword: process.env.MICORREO_PROXY_PASSWORD?.trim() || '',
       selectors: {
         user: parseSelectorList(
           process.env.MICORREO_SELECTOR_USER,

@@ -16,7 +16,7 @@ Módulos funcionales detectados en el código (no solo los del menú). Cada uno 
 | Errores (rehaceres) | `/errores` | Activo (2026-09-30): métricas + snapshots de base/vector | [errores](errores/README.md) |
 | Stock | `/stock` | Activo | [stock](stock/README.md) |
 | Generador de Mockups | `/mockups` | Activo | [mockups](mockups/README.md) |
-| Comercial Web | `/comercial` | Activo | [comercial](comercial/README.md) |
+| Comercial (ex Comercial Web) | `/comercial` (Tienda web) · `/comercial/dashboard` | Activo | [comercial](comercial/README.md) · [dashboard](comercial/dashboard.md) |
 | Precios | `/precios` | Activo (edición solo dueño) | [precios](precios/README.md) |
 | Economía | `/economia` | Activo (menú solo dueño) | [economia-gastos](economia-gastos/README.md) |
 | Gastos | `/gastos` | Activo (menú solo dueño) | [economia-gastos](economia-gastos/README.md) |

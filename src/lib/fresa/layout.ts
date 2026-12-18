@@ -499,24 +499,47 @@ function boxGap(a: Bounds, b: Bounds): number {
  */
 export function layoutWords(layout: Layout): number[][] {
   const words: number[][] = [];
-  const split = (glyphs: number[][]) => {
-    if (!glyphs.length) return;
-    const boxes = glyphs.map((g) => unionBounds(g.map((id) => layout.pieces[id].bounds)));
-    const gaps = boxes.slice(1).map((b, i) => boxGap(boxes[i], b));
-    const h = median(boxes.map((b) => b.maxY - b.minY));
-    const limit = Math.max(2 * median(gaps), 0.3 * h);
-    let word: number[] = [...glyphs[0]];
-    gaps.forEach((gap, i) => {
-      if (gap > limit) {
-        words.push(word);
-        word = [];
-      }
-      word.push(...glyphs[i + 1]);
-    });
-    words.push(word);
-  };
-  for (const l of layout.lines) if (l.straight) split(l.glyphs);
-  for (const a of layout.arcs) split(a.glyphs);
+  for (const l of layout.lines) if (l.straight) splitWords(layout.pieces, l.glyphs, words);
+  for (const a of layout.arcs) splitWords(layout.pieces, a.glyphs, words);
+  return words;
+}
+
+function splitWords(pieces: Piece[], glyphs: number[][], words: number[][]) {
+  if (!glyphs.length) return;
+  const boxes = glyphs.map((g) => unionBounds(g.map((id) => pieces[id].bounds)));
+  const gaps = boxes.slice(1).map((b, i) => boxGap(boxes[i], b));
+  const h = median(boxes.map((b) => b.maxY - b.minY));
+  const limit = Math.max(2 * median(gaps), 0.3 * h);
+  let word: number[] = [...glyphs[0]];
+  gaps.forEach((gap, i) => {
+    if (gap > limit) {
+      words.push(word);
+      word = [];
+    }
+    word.push(...glyphs[i + 1]);
+  });
+  words.push(word);
+}
+
+/**
+ * Palabras de letras grandes que el armado dejó como «partes de un dibujo»
+ * por ser mucho más altas que las demás (el nombre grande sobre un texto
+ * chico, como «DECOREP» sobre «MUEBLES»). No se mueven al corregir, pero para
+ * el repaso cuentan como palabra. Solo renglones rectos de 3 letras o más; los
+ * marcos (encierran a otras piezas) quedan afuera.
+ */
+export function tallTextWords(layout: Layout): number[][] {
+  const tall = layout.pieces.filter((p) => {
+    if (!layout.containers.has(p.id)) return false;
+    let inside = 0;
+    for (const q of layout.pieces) if (q.id !== p.id && contains(p.bounds, q.bounds)) inside++;
+    return inside < 2;
+  });
+  if (tall.length < 3) return [];
+  const words: number[][] = [];
+  for (const l of buildLines(tall, layout.pieces)) {
+    if (l.straight && l.glyphs.length >= 3) splitWords(layout.pieces, l.glyphs, words);
+  }
   return words;
 }
 

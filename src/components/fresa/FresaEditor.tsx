@@ -67,6 +67,10 @@ import {
   nearestSegment,
   offsetPieces,
   scaleRefsAt,
+  scaleRefsXY,
+  offsetHoles,
+  pointInPolygon,
+  type HoleRef,
   setNodeCorner,
   setNodeSmooth,
   pieceAt,
@@ -329,6 +333,8 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
   const colRef = useRef<HTMLDivElement>(null);
   /** Escala mientras se arrastra un tirador (para mostrar el %). */
   const [scaleInfo, setScaleInfo] = useState<number | null>(null);
+  /** Escala libre en curso (lados, o esquinas con Shift): ancho y alto por separado. */
+  const [scaleXY, setScaleXY] = useState<{ fx: number; fy: number } | null>(null);
   const [hoverHandle, setHoverHandle] = useState<number | null>(null);
   /** Radio para redondear vértices (mm) y el que se ve mientras se arrastra el círculo. */
   const [roundMm, setRoundMm] = useState('0.2');
@@ -351,11 +357,50 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
 
   const tolUnits = 0.004 / k; // aplanado para piezas y toques
   const pieces = useMemo(() => (shown ? computePieces(shown, tolUnits) : []), [shown, tolUnits]);
-  const byKey = useMemo(() => new Map(pieces.map((p) => [keyOf(p), p])), [pieces]);
+  /**
+   * Agujeros (recortes internos) como "piezas" elegibles por separado: se
+   * eligen con doble clic adentro y se mueven, escalan o agrandan solos.
+   * La clave es la de su contorno, distinta de la de la pieza (su contorno de afuera).
+   */
+  const holeOf = useMemo(() => {
+    const m = new Map<string, HoleRef & { item: EditPiece }>();
+    for (const pc of pieces) {
+      pc.refs.slice(1).forEach((ref, i) => {
+        const poly = pc.holes[i];
+        if (!poly || poly.length < 3) return;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const q of poly) {
+          minX = Math.min(minX, q.x); minY = Math.min(minY, q.y);
+          maxX = Math.max(maxX, q.x); maxY = Math.max(maxY, q.y);
+        }
+        const item: EditPiece = { id: -1, refs: [ref], bounds: { minX, minY, maxX, maxY }, outer: poly, holes: [], area: 0 };
+        m.set(refKey(ref), { piece: pc, ref, item });
+      });
+    }
+    return m;
+  }, [pieces]);
+  const byKey = useMemo(() => {
+    const m = new Map(pieces.map((p) => [keyOf(p), p]));
+    for (const [key, h] of holeOf) m.set(key, h.item);
+    return m;
+  }, [pieces, holeOf]);
   const selection = useMemo(
     () => selKeys.map((key) => byKey.get(key)).filter((p): p is EditPiece => !!p),
     [selKeys, byKey],
   );
+  const selHoles = useMemo(() => selKeys.flatMap((key) => (holeOf.get(key) ? [holeOf.get(key)!] : [])), [selKeys, holeOf]);
+  /** El agujero más chico bajo el punto (si no hay una pieza encima). */
+  const holeAt = (p: Pt): string | null => {
+    let best: { key: string; area: number } | null = null;
+    for (const [key, h] of holeOf) {
+      const b = h.item.bounds;
+      if (p.x < b.minX || p.x > b.maxX || p.y < b.minY || p.y > b.maxY) continue;
+      if (!pointInPolygon(p, h.item.outer)) continue;
+      const area = (b.maxX - b.minX) * (b.maxY - b.minY);
+      if (!best || area < best.area) best = { key, area };
+    }
+    return best?.key ?? null;
+  };
   const selRefs = useMemo(() => selection.flatMap((p) => p.refs), [selection]);
   const selBox = useMemo(() => unionBox(selection.map((p) => p.bounds)), [selection]);
   const hovered = hoverKey && !selKeys.includes(hoverKey) ? byKey.get(hoverKey) ?? null : null;
@@ -633,7 +678,7 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
   const selCorner = useMemo(() => (tool === 'nodos' && selNode && doc ? cornerInfo(doc, selNode) : null), [tool, selNode, doc]);
   /** Vértices internos (punta blanca, donde la fresa no entra) de lo elegido. */
   const innerCorners = useMemo(
-    () => (doc && tool === 'mover' && selection.length ? internalCorners(doc, selection, tolUnits) : []),
+    () => (doc && tool === 'mover' && selection.length ? internalCorners(doc, selection.filter((p) => p.id >= 0), tolUnits) : []),
     [doc, tool, selection, tolUnits],
   );
 
@@ -659,7 +704,7 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
     | { kind: 'marquee'; start: Pt; additive: boolean; moved: boolean; nodes?: boolean }
     | { kind: 'node'; ref: NodeRef; part: NodePart; xs: number[]; ys: number[]; moved: boolean }
     | { kind: 'nodes'; start: Pt; refs: NodeRef[]; moved: boolean }
-    | { kind: 'scale'; refs: SubRef[]; corner: Pt; opposite: Pt; center: Pt; moved: boolean }
+    | { kind: 'scale'; refs: SubRef[]; corner: Pt; opposite: Pt; center: Pt; axis: 'both' | 'x' | 'y'; moved: boolean }
     | { kind: 'round'; ref: NodeRef; corner: Pt; bisector: Pt; half: number; moved: boolean };
   const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState<Drag['kind'] | null>(null);
@@ -688,18 +733,27 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
     return best ? { ref: best.ref, part: best.part } : null;
   };
 
-  /** Esquinas de la caja de lo elegido (para los tiradores), en el orden NO, NE, SE, SO. */
+  /**
+   * Tiradores de la caja de lo elegido: esquinas NO, NE, SE, SO (0-3, escala
+   * pareja) y lados N, E, S, O (4-7, estiran solo a lo ancho o a lo alto).
+   */
   const handleCorners = (b: DocBox | null): Pt[] => {
     if (!b) return [];
     const m = 3 / pxPerUnit;
+    const cx = (b.minX + b.maxX) / 2;
+    const cy = (b.minY + b.maxY) / 2;
     return [
       { x: b.minX - m, y: b.minY - m },
       { x: b.maxX + m, y: b.minY - m },
       { x: b.maxX + m, y: b.maxY + m },
       { x: b.minX - m, y: b.maxY + m },
+      { x: cx, y: b.minY - m },
+      { x: b.maxX + m, y: cy },
+      { x: cx, y: b.maxY + m },
+      { x: b.minX - m, y: cy },
     ];
   };
-  /** ¿Hay un tirador bajo el punto? Devuelve cuál (0-3). */
+  /** ¿Hay un tirador bajo el punto? Devuelve cuál (0-7). */
   const hitHandle = (p: Pt): number | null => {
     if (tool !== 'mover' || !nSel || !selBox) return null;
     const r = 7 / pxPerUnit;
@@ -852,18 +906,26 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
     // Tiradores de las esquinas: escalar.
     const hh = hitHandle(p);
     if (hh != null && selBox) {
+      const cx = (selBox.minX + selBox.maxX) / 2;
+      const cy = (selBox.minY + selBox.maxY) / 2;
       const cs = [
         { x: selBox.minX, y: selBox.minY },
         { x: selBox.maxX, y: selBox.minY },
         { x: selBox.maxX, y: selBox.maxY },
         { x: selBox.minX, y: selBox.maxY },
+        { x: cx, y: selBox.minY },
+        { x: selBox.maxX, y: cy },
+        { x: cx, y: selBox.maxY },
+        { x: selBox.minX, y: cy },
       ];
+      const side = hh >= 4;
       drag.current = {
         kind: 'scale',
         refs: selRefs,
         corner: cs[hh],
-        opposite: cs[(hh + 2) % 4],
-        center: { x: (selBox.minX + selBox.maxX) / 2, y: (selBox.minY + selBox.maxY) / 2 },
+        opposite: side ? cs[4 + ((hh - 4 + 2) % 4)] : cs[(hh + 2) % 4],
+        center: { x: cx, y: cy },
+        axis: side ? (hh % 2 === 0 ? 'y' : 'x') : 'both',
         moved: false,
       };
       setDragging('scale');
@@ -933,7 +995,10 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
       return;
     }
 
-    const pc = pieceAt(pieces, p);
+    const pcHit = pieceAt(pieces, p);
+    // Adentro de un hueco ya elegido: se arrastra el hueco.
+    const holeKey = !pcHit ? holeAt(p) : null;
+    const pc = pcHit ?? (holeKey && selKeys.includes(holeKey) ? byKey.get(holeKey) ?? null : null);
     if (pc) {
       const key = keyOf(pc);
       let keys = selKeys;
@@ -1053,10 +1118,21 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
       const anchor = e.altKey ? d.center : d.opposite;
       const vx = d.corner.x - anchor.x;
       const vy = d.corner.y - anchor.y;
+      // Lados, o esquinas con Shift: ancho y alto por separado (deforma).
+      if (d.axis !== 'both' || e.shiftKey) {
+        const fx = d.axis === 'y' || !vx ? 1 : Math.max(0.05, (p.x - anchor.x) / vx);
+        const fy = d.axis === 'x' || !vy ? 1 : Math.max(0.05, (p.y - anchor.y) / vy);
+        d.moved = true;
+        setScaleInfo(null);
+        setScaleXY({ fx, fy });
+        setTemp(scaleRefsXY(doc, d.refs, fx, fy, anchor.x, anchor.y));
+        return;
+      }
       const l2 = vx * vx + vy * vy;
       if (!l2) return;
       const f = Math.max(0.05, ((p.x - anchor.x) * vx + (p.y - anchor.y) * vy) / l2);
       d.moved = true;
+      setScaleXY(null);
       setScaleInfo(f);
       setTemp(scaleRefsAt(doc, d.refs, f, anchor.x, anchor.y));
       return;
@@ -1141,6 +1217,8 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
     setDragInfo(null);
     const f = scaleInfo;
     setScaleInfo(null);
+    const fxy = scaleXY;
+    setScaleXY(null);
     const rr = roundInfo;
     setRoundInfo(null);
     const deg = rotateInfo;
@@ -1253,7 +1331,9 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
       commit(
         temp,
         d.kind === 'scale'
-          ? `${n > 1 ? `${n} piezas` : 'Pieza'} al ${mm((f ?? 1) * 100, 1)} % de su tamaño.`
+          ? fxy
+            ? `${n > 1 ? `${n} piezas` : 'Pieza'} a ${mm(fxy.fx * 100, 1)} % de ancho y ${mm(fxy.fy * 100, 1)} % de alto (deformada).`
+            : `${n > 1 ? `${n} piezas` : 'Pieza'} al ${mm((f ?? 1) * 100, 1)} % de su tamaño.`
           : d.kind === 'move'
             ? n > 1
               ? `${n} piezas movidas.`
@@ -1274,6 +1354,13 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
     if (tool !== 'mover' && tool !== 'nodos') return;
     const p = toUser(e.clientX, e.clientY);
     const pc = p ? pieceAt(pieces, p) : null;
+    const hole = !pc && p ? holeAt(p) : null;
+    if (hole) {
+      setTool('mover');
+      setSelection([hole]);
+      say('Hueco elegido: se mueve, se escala o se agranda (Grosor) solo.', 'ok');
+      return;
+    }
     if (!pc) {
       if (tool === 'nodos') {
         setTool('mover');
@@ -1333,6 +1420,31 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
     if (!nSel || !doc) return;
     const d = Math.abs(num(offsetMm)) * sign;
     if (!d) return;
+    if (selHoles.length) {
+      if (selHoles.length !== nSel) {
+        say('Elegí solo huecos o solo piezas para cambiar el grosor.');
+        return;
+      }
+      const centers = selHoles.map((h) => ({ x: (h.item.bounds.minX + h.item.bounds.maxX) / 2, y: (h.item.bounds.minY + h.item.bounds.maxY) / 2 }));
+      const r = offsetHoles(doc, selHoles, d, k);
+      if (!r) {
+        say('No se pudo cambiar el hueco: probá con menos.');
+        return;
+      }
+      const nh = selHoles.length;
+      commit(r.doc, `${nh > 1 ? `${nh} huecos` : 'Hueco'} ${sign < 0 ? 'agrandado' : 'achicado'}${nh > 1 ? 's' : ''} ${mm(Math.abs(d))} mm por lado.`);
+      // Seguir con los mismos huecos elegidos (si siguen existiendo).
+      const fresh = computePieces(r.doc, tolUnits).filter((p) => p.refs[0].path >= r.firstNewPath);
+      const keys: string[] = [];
+      for (const c of centers) {
+        for (const pc of fresh) {
+          const i = pc.holes.findIndex((h) => pointInPolygon(c, h));
+          if (i >= 0) { keys.push(refKey(pc.refs[i + 1])); break; }
+        }
+      }
+      setSelection(keys.length ? keys : fresh.map(keyOf));
+      return;
+    }
     const r = offsetPieces(doc, selection, d, k);
     if (!r) {
       say('Afinar tanto hace desaparecer alguna pieza: probá con menos.');
@@ -1346,6 +1458,7 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
   /** Unir lo elegido en una sola pieza (lo que se pisa queda una figura). */
   const doUnion = () => {
     if (nSel < 2 || !doc) return;
+    if (selHoles.length) { say('Unir es para piezas: soltá los huecos elegidos.'); return; }
     const r = unionPieces(doc, selection, k);
     if (!r) { say('Ninguna de las elegidas se toca con otra: no hay nada para unir.'); return; }
     const merged = computePieces(r.doc, tolUnits).filter((pc) => pc.refs[0].path >= r.firstNewPath);
@@ -1356,6 +1469,7 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
   /** Buscatrazos: restar, intersecar, excluir o dividir lo elegido. */
   const doBoolean = (op: BooleanOp) => {
     if (nSel < 2 || !doc) return;
+    if (selHoles.length) { say('Esto es para piezas: soltá los huecos elegidos.'); return; }
     const r = booleanPieces(doc, selection, op, k);
     if (!r) {
       say(op === 'intersecar' ? 'Las elegidas no tienen ninguna parte en común.' : 'No quedaría nada: no se hizo.');
@@ -1740,12 +1854,19 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
       : dragging === 'move'
         ? 'Shift: solo en horizontal o vertical. Ctrl: sin imán.'
         : dragging === 'scale'
-          ? 'Escala pareja. Alt: desde el centro.'
+          ? scaleXY
+            ? 'Escala libre (deforma). Alt: desde el centro.'
+            : 'Escala pareja. Shift: libre (deforma). Alt: desde el centro.'
           : nSel
-            ? 'Arrastrá para mover · esquinas: escalar · doble clic: nodos · clic derecho: más acciones · rueda apretada: moverse.'
-            : 'Clic: elegir · arrastrar en el fondo: varias · doble clic: nodos · clic derecho: acciones · rueda: zoom (apretada: moverse).';
+            ? selHoles.length
+              ? 'Agujero elegido: arrastrar lo mueve · esquinas y lados: escalar · Grosor: agrandar o achicar el hueco.'
+              : 'Arrastrá para mover · esquinas: escalar · lados: estirar · doble clic: nodos · clic derecho: más acciones.'
+            : 'Clic: elegir · arrastrar en el fondo: varias · doble clic: nodos (adentro de un hueco: elegir el hueco) · rueda: zoom.';
 
-  const HANDLE_CURSORS = ['cursor-nwse-resize', 'cursor-nesw-resize', 'cursor-nwse-resize', 'cursor-nesw-resize'];
+  const HANDLE_CURSORS = [
+    'cursor-nwse-resize', 'cursor-nesw-resize', 'cursor-nwse-resize', 'cursor-nesw-resize',
+    'cursor-ns-resize', 'cursor-ew-resize', 'cursor-ns-resize', 'cursor-ew-resize',
+  ];
   const toolCursor: Partial<Record<Tool, string>> = {
     mano: 'cursor-grab',
     zoom: 'cursor-zoom-in',
@@ -2037,6 +2158,7 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
                   {mm((shownSelBox.maxX - shownSelBox.minX) * k)} × {mm((shownSelBox.maxY - shownSelBox.minY) * k)} mm
                   {dragInfo ? `  ·  ↔ ${mm(dragInfo.dx * k)}  ↕ ${mm(dragInfo.dy * k)} mm` : ''}
                   {scaleInfo != null ? `  ·  ${mm(scaleInfo * 100, 1)} %` : ''}
+                  {scaleXY ? `  ·  ↔ ${mm(scaleXY.fx * 100, 1)} %  ↕ ${mm(scaleXY.fy * 100, 1)} %` : ''}
                 </text>
               </g>
             ) : null}
@@ -2456,7 +2578,10 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
               <b>Doble clic</b> en una pieza: sus nodos · <b>Esc</b> soltar
             </li>
             <li>
-              <b>Esquinas</b> de lo elegido: escalar (<b>Alt</b> desde el centro)
+              <b>Esquinas</b> de lo elegido: escalar (<b>Shift</b> libre, <b>Alt</b> desde el centro) · <b>lados</b>: estirar solo a lo ancho o a lo alto
+            </li>
+            <li>
+              <b>Doble clic adentro de un hueco</b> (un recorte interno): elegir solo ese hueco
             </li>
             <li>
               <b>Clic derecho</b> acciones de la pieza, el nodo o el fondo
@@ -2820,11 +2945,11 @@ export function FresaEditor({ svgText, report, onDone, onCancel, original = null
               </Button>
             </Row>
             <Row label="Grosor">
-              <Button type="button" size="sm" variant="outline" className="h-7 w-[4.5rem] px-0" onClick={() => doOffset(-1)} title="Offset interior: afina en paralelo">
-                Afinar
+              <Button type="button" size="sm" variant="outline" className="h-7 w-[4.5rem] px-0" onClick={() => doOffset(-1)} title={selHoles.length ? 'Agranda el hueco en paralelo (afina lo negro alrededor)' : 'Offset interior: afina en paralelo'}>
+                {selHoles.length ? '+ Hueco' : 'Afinar'}
               </Button>
-              <Button type="button" size="sm" variant="outline" className="h-7 w-[4.5rem] px-0" onClick={() => doOffset(1)} title="Offset exterior: engorda en paralelo">
-                Engordar
+              <Button type="button" size="sm" variant="outline" className="h-7 w-[4.5rem] px-0" onClick={() => doOffset(1)} title={selHoles.length ? 'Achica el hueco en paralelo (engorda lo negro alrededor)' : 'Offset exterior: engorda en paralelo'}>
+                {selHoles.length ? '− Hueco' : 'Engordar'}
               </Button>
               <input
                 className="h-7 w-12 rounded border bg-background px-1.5 text-right text-xs tabular-nums"

@@ -36,7 +36,7 @@ const sidebarItems = [
   { icon: Truck, label: 'Envíos', path: '/envios', disabled: false },
   { icon: Package, label: 'Stock', path: '/stock', disabled: false },
   { icon: Image, label: 'Mockups', path: '/mockups', disabled: false },
-  { icon: TrendingUp, label: 'Comercial Web', path: '/comercial', disabled: false },
+  { icon: TrendingUp, label: 'Comercial', path: '/comercial', disabled: false },
   { icon: Sparkles, label: 'Innovación', path: '/innovacion', disabled: false },
   { icon: Layers, label: 'Vectorización', path: '/vectorizacion', disabled: false },
   { icon: Factory, label: 'Producción', path: '/produccion', disabled: false },

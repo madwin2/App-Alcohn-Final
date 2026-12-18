@@ -20,7 +20,7 @@ En el mismo capítulo de conceptos está el recorrido del pedido por la app (de 
 
 | Si trabajás en… | Manual recomendado |
 |---|---|
-| Ventas | [Pedidos](../docs/manual/03-pedidos.md), [Mockups](../docs/manual/09-mockups.md), [Comercial Web](../docs/manual/10-comercial-web.md) |
+| Ventas | [Pedidos](../docs/manual/03-pedidos.md), [Mockups](../docs/manual/09-mockups.md), [Comercial](../docs/manual/10-comercial.md) |
 | Producción | [Vectorización](../docs/manual/04-vectorizacion.md), [Programas](../docs/manual/05-programas.md), [Producción](../docs/manual/06-produccion.md) |
 | Logística | [Envíos](../docs/manual/07-envios.md), [Stock](../docs/manual/08-stock.md), y la parte de seguimientos en Pedidos |
 

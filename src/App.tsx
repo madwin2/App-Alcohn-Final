@@ -14,6 +14,7 @@ import PreciosPage from './app/precios/index'
 import InnovacionPage from './app/innovacion/index'
 import VectorizacionPage from './app/vectorizacion/index'
 import ComercialPage from './app/comercial/index'
+import ComercialDashboardPage from './app/comercial/dashboard'
 import LoginPage from './app/login/index'
 import ConfiguracionPage from './app/configuracion/index'
 import WhatsAppPage from './app/whatsapp/index'
@@ -65,6 +66,7 @@ function App() {
               <Route path="/envios/historial" element={<EnviosHistorialPage />} />
               <Route path="/envios/:carrier" element={<EnviosPage />} />
               <Route path="/economia" element={<EconomiaPage />} />
+              <Route path="/comercial/dashboard" element={<ComercialDashboardPage />} />
               {import.meta.env.DEV ? <Route path="/dev/home" element={<HomeNuevaSandboxPage />} /> : null}
               {import.meta.env.DEV ? <Route path="/dev/home/:persona" element={<HomeNuevaSandboxPage />} /> : null}
             </Route>

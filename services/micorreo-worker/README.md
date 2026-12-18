@@ -1,6 +1,10 @@
 # MiCorreo Worker
 
-Servicio **externo** a la app Alcohn. Sube archivos CSV de carga masiva al portal [MiCorreo](https://www.correoargentino.com.ar/MiCorreo/public/) usando Playwright.
+Servicio **externo** a la app Alcohn. Sube archivos CSV de carga masiva al portal [MiCorreo](https://micorreo.correoargentino.com.ar/landing) usando Playwright.
+
+> **Ago 2026:** Correo Argentino renovó el portal. El login vive en `micorreo.correoargentino.com.ar/landing` (SPA MUI, sin `#formLogin`). La carga masiva sigue en el portal clásico `/enviosMasivos`, abierta vía `POST /auth/redirect` con el JWT del login.
+>
+> **Sep 2026:** el login exige reCAPTCHA v3. Chromium **headless** recibe `403 RecaptchaRejected`. En producción usar `start-micorreo.sh` (`xvfb` + `MICORREO_HEADLESS=false`), igual que andreani-worker.
 
 Pensado para correr en **Hetzner** (Docker o Node directo). La app Alcohn lo llamará después vía `POST /upload`.
 

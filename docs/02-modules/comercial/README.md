@@ -1,4 +1,6 @@
-# Comercial Web
+# Comercial (ex Comercial Web)
+
+> Desde 2026-12-03 la sección del menú se llama **Comercial** y tiene dos páginas: **Dashboard** (`/comercial/dashboard`, ver [dashboard.md](dashboard.md)) y **Tienda web** (`/comercial`, lo que antes era Comercial Web, sin cambios salvo el nombre).
 
 > Ruta: `/comercial` · Página: `src/app/comercial/index.tsx` · Servicios: `comercialWeb.service.ts`, `comercialContacto.service.ts`, `comercialSeguimientos.service.ts`, `webOrderPayment.service.ts`, `clienteProfile.service.ts` · Lógica: `src/lib/comercial/*`
 > Workflows: [WF-02 pedido web](../../03-workflows/WF-02-pedido-web.md), [WF-09 mockup y contacto](../../03-workflows/WF-09-mockup-y-contacto-comercial.md), [WF-10 recompra](../../03-workflows/WF-10-recompra.md)
@@ -14,7 +16,7 @@
 | **Potenciales** | Mockups web sin compra (`v_web_mockups_sin_compra`), órdenes web con pago pendiente (`v_web_ordenes_seguimiento_pago`: `pendiente`, `pago_fallido`, `esperando_comprobante`, `abandonado`), contactos sin muestra. Prioridad: **caliente** (pago pendiente o checkout iniciado), **tibio** (mockup listo), **frío** (resto). ⚠️ El equipo **no la usa** y no trabaja esta lista a mano (POL-029); el seguimiento real es el mensaje automático a los 10 minutos. Estado del contacto comercial automático. Exportar CSV. |
 | **Resumen** | Gráficos del embudo (`ComercialCharts`). |
 | **Seguimientos** | Automatización de recompra: elegibles, enviados hoy / 7 / 30 días, historial; botón para enviar un lote manual. |
-| **Tráfico** | `web_analytics_events` (44.885 eventos: página, UTM, visitante, sesión) de la tienda web. |
+| **Tráfico** | (2026-12-04: ahora pagina; antes solo leía los últimos 1.000 eventos, ver [dashboard](dashboard.md#arreglo-de-visitas-web-2026-12-04)) `web_analytics_events` (44.885 eventos: página, UTM, visitante, sesión) de la tienda web. |
 | **Clientes** | Clientes web por etapa: `solo_contacto`, `con_muestra`, `checkout`, `comprador`, `recurrente`; línea de tiempo por cliente (`ClienteDetailDialog`). |
 
 ## Acciones

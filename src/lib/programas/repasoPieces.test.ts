@@ -60,4 +60,16 @@ describe('palabras enteras en el repaso', () => {
     // La forma grande junto al toro (58,2 × 2,5 mm) no es una letra.
     expect(at(58.2, 2.5)?.selected).toBe(false);
   });
+
+  it('Decorep: las letras grandes de «DECOREP» entran todas, también la D y la O', () => {
+    const svg = readFileSync('src/lib/fresa/__fixtures__/decorep-muebles.svg', 'utf8');
+    const result = runPasses(parseSvgShapes(svg).shapes, 62.35 / 1402.64, FRESA_FINA, 'CLASICO', DEFAULT_ANALYSIS_OPTIONS);
+    // Renglón de «DECOREP»: piezas de ~7,5 mm de alto apoyadas en y ≈ 84,3 mm.
+    const word = result.repaso.pieces.filter((p) => p.bounds.minY > 76 && p.bounds.maxY < 85 && p.bounds.maxY - p.bounds.minY > 7);
+    expect(word.length).toBe(7);
+    expect(word.every((p) => p.selected)).toBe(true);
+    // El marco (encierra todo) no entra.
+    const frame = result.repaso.pieces.find((p) => p.bounds.maxX - p.bounds.minX > 60);
+    expect(frame?.selected).toBe(false);
+  });
 });

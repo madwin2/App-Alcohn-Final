@@ -66,7 +66,7 @@ type OrdenWithCliente = OrdenRow & {
 
 const PAGO_PENDIENTE = ['pendiente', 'pago_fallido', 'esperando_comprobante', 'abandonado'] as const;
 const MOCKUP_LISTO = ['completado', 'pendiente_aprobacion'] as const;
-const ANALYTICS_LIMIT = 15000;
+const ANALYTICS_LIMIT = 60000;
 
 function inRange(iso: string | null | undefined, fromIso: string, toIso: string): boolean {
   if (!iso) return false;
@@ -152,13 +152,46 @@ async function fetchAnalyticsRows(
   available: boolean;
   reason?: string;
 }> {
-  const { data, error } = await supabase
-    .from('web_analytics_events')
-    .select('*')
-    .gte('created_at', fromIso)
-    .lte('created_at', toIso)
-    .order('created_at', { ascending: false })
-    .limit(ANALYTICS_LIMIT);
+  // Supabase corta cada respuesta en 1.000 filas: sin paginar, un mes (~20 mil eventos) solo traía el último
+  // día y medio y las visitas salían subcontadas (arreglado 2026-12-04). Se pagina hasta ANALYTICS_LIMIT.
+  // Solo las columnas que usa `normalizeAnalyticsRow` (sin `metadata`, que es pesada), de a 3 páginas a la vez
+  // y con un reintento: con `*` y 6 en paralelo un mes entero fallaba con «Failed to fetch».
+  const PAGE = 1000;
+  const COLS =
+    'id, created_at, event_name, page_path, page_url, referrer, utm_source, utm_medium, utm_campaign, visitor_id, session_id, user_agent, ip';
+  const query = (from: number) =>
+    supabase
+      .from('web_analytics_events')
+      .select(COLS, from === 0 ? { count: 'exact' } : undefined)
+      .gte('created_at', fromIso)
+      .lte('created_at', toIso)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + PAGE - 1);
+  const conReintento = async (from: number) => {
+    try {
+      const r = await query(from);
+      if (!r.error) return r;
+    } catch {
+      /* reintenta abajo */
+    }
+    return query(from);
+  };
+  const first = await conReintento(0);
+  const error = first.error;
+  let data = (first.data ?? []) as unknown as Record<string, unknown>[];
+  if (!error) {
+    const total = Math.min(Number(first.count) || 0, ANALYTICS_LIMIT);
+    const offsets: number[] = [];
+    for (let from = PAGE; from < total; from += PAGE) offsets.push(from);
+    for (let i = 0; i < offsets.length; i += 3) {
+      const pages = await Promise.all(offsets.slice(i, i + 3).map((o) => conReintento(o)));
+      for (const p of pages) {
+        if (p.error) throw p.error;
+        data = data.concat((p.data ?? []) as unknown as Record<string, unknown>[]);
+      }
+    }
+  }
 
   if (error) {
     const msg = error.message.toLowerCase();

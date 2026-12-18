@@ -5,6 +5,73 @@ import { extractMicorreoPortalMessage } from '../portal-messages.js';
 export const MICORREO_MASS_UPLOAD_URL =
   'https://www.correoargentino.com.ar/MiCorreo/public/enviosMasivos';
 
+const MICORREO_AUTH_API = 'https://api.correoargentino.com.ar/ed/v2';
+
+/**
+ * Tras el login en el SPA nuevo, la sesión PHP del portal clásico se abre vía
+ * POST /auth/redirect (Bearer + token). Sin eso, /enviosMasivos redirige a /landing.
+ */
+async function openLegacyPortalPath(page: Page, legacyPath: string): Promise<string | null> {
+  const result = await page.evaluate(
+    async ({ apiBase, legacyPath: path }) => {
+      const token = localStorage.getItem('auth_access_token');
+      if (!token) return { ok: false as const, reason: 'no_token' };
+
+      try {
+        const res = await fetch(`${apiBase}/auth/redirect`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ token, path }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          data?: { redirectTo?: string };
+          redirectTo?: string;
+        } | null;
+        const redirectTo = json?.data?.redirectTo || json?.redirectTo || null;
+        if (!res.ok || !redirectTo) {
+          return {
+            ok: false as const,
+            reason: `http_${res.status}`,
+            body: JSON.stringify(json).slice(0, 300),
+          };
+        }
+        return { ok: true as const, redirectTo };
+      } catch (err) {
+        return { ok: false as const, reason: String(err) };
+      }
+    },
+    { apiBase: MICORREO_AUTH_API, legacyPath },
+  );
+
+  if (!result.ok) {
+    console.warn(`[micorreo] auth/redirect falló (${result.reason})`);
+    return null;
+  }
+  console.log(`[micorreo] → auth/redirect → ${result.redirectTo.slice(0, 120)}`);
+  return result.redirectTo;
+}
+
+async function ensureOnMassUploadPage(page: Page, config: WorkerConfig['micorreo']): Promise<void> {
+  const url = page.url();
+  if (/enviosMasivos/i.test(url)) return;
+
+  // Si quedamos en el landing del SPA, pedir URL firmada al portal clásico.
+  if (/micorreo\.correoargentino\.com\.ar/i.test(url) || /\/landing\/?$/i.test(url)) {
+    const redirectTo =
+      (await openLegacyPortalPath(page, '/enviosMasivos')) ||
+      (await openLegacyPortalPath(page, 'enviosMasivos')) ||
+      (await openLegacyPortalPath(page, '/MiCorreo/public/enviosMasivos'));
+
+    if (redirectTo) {
+      await page.goto(redirectTo, { waitUntil: 'domcontentloaded', timeout: config.timeoutMs });
+      await page.waitForLoadState('networkidle', { timeout: config.timeoutMs }).catch(() => undefined);
+      await page.waitForTimeout(1000);
+    }
+  }
+}
 async function dismissConfirmModals(page: Page): Promise<void> {
   for (let i = 0; i < 3; i += 1) {
     const visibleModal = page.locator('.modal.show').first();
@@ -224,7 +291,14 @@ export async function navigateToMassUpload(
 ): Promise<void> {
   const targetUrl = config.uploadUrl || MICORREO_MASS_UPLOAD_URL;
 
-  await navigateEnviosMasivosWithRetry(page, config, targetUrl);
+  // Primero intentar abrir el portal clásico con el JWT del SPA (si existe).
+  await ensureOnMassUploadPage(page, config);
+
+  if (!/enviosMasivos/i.test(page.url())) {
+    await navigateEnviosMasivosWithRetry(page, config, targetUrl);
+    // Si el goto directo nos devolvió al landing, reintentar con auth/redirect.
+    await ensureOnMassUploadPage(page, config);
+  }
 
   const bodyText = await page.locator('body').innerText().catch(() => '');
   if (/error al procesar|servicio no se encuentra disponible/i.test(bodyText)) {
@@ -240,6 +314,12 @@ export async function navigateToMassUpload(
       await page.waitForLoadState('domcontentloaded');
       await page.waitForLoadState('networkidle', { timeout: config.timeoutMs }).catch(() => undefined);
     }
+  }
+
+  if (!/enviosMasivos/i.test(page.url()) && /\/landing\/?$/i.test(page.url())) {
+    throw new Error(
+      'Tras el login no se pudo abrir /enviosMasivos (portal renovado redirige a /landing). Revisá auth/redirect o subí el CSV a mano.',
+    );
   }
 
   await advanceToCsvUploadStep(page, config);

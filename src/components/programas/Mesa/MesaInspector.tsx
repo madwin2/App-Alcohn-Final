@@ -145,7 +145,7 @@ export function MesaInspector({ doc, stamp, sold, info, today, readOnly, grow, s
  */
 function RepasoChoice({ stamp, readOnly, onFine, picking, onPickParts }: { stamp: StampPlacement; readOnly: boolean; onFine: (mode: FineMode) => void; picking: boolean; onPickParts?: () => void }) {
   const fine = stamp.fine;
-  const mode: FineMode = fine?.mode === 'aspire' ? 'auto' : fine?.mode ?? 'auto';
+  const mode: FineMode = fine?.mode === 'aspire' ? 'auto' : fine?.mode ?? 'whole';
   const pieces = fine?.pieces?.length ?? 0;
   const autoResult = !fine?.analysisVersion
     ? 'Se calcula al chequear el sello.'
@@ -162,6 +162,15 @@ function RepasoChoice({ stamp, readOnly, onFine, picking, onPickParts }: { stamp
     { id: 'none', title: 'Sin repaso', detail: 'Solo la primera fresa (0,6).' },
   ];
   const current = options.find((o) => o.id === mode)!;
+  // Va todo con repaso completo por defecto; si el chequeo ve que alcanza con
+  // menos, se sugiere (la decisión es del operario).
+  const recommendation = mode === 'whole' && fine?.analysisVersion && fine.outcome !== 'sin_analisis'
+    ? pieces
+      ? `Sugerencia: con «Parcial automático» alcanza (${pieces} ${pieces === 1 ? 'pieza' : 'piezas'}).`
+      : !fine.needsFine
+        ? 'Sugerencia: la 0,6 alcanza; podría ir «Sin repaso».'
+        : null
+    : null;
   return (
     <div className="space-y-2">
       <Label>
@@ -186,6 +195,7 @@ function RepasoChoice({ stamp, readOnly, onFine, picking, onPickParts }: { stamp
           );
         })}
       </div>
+      {recommendation ? <p className="text-[12px] text-amber-200/90">{recommendation}</p> : null}
       {fine?.mode === 'aspire' ? <p className="text-[12px] text-zinc-400">Selección hecha en Aspire.</p> : null}
       {onPickParts && !readOnly ? (
         <div className="space-y-1">

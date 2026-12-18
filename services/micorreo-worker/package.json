@@ -11,7 +11,7 @@
     "upload:test": "tsx src/scripts/cli-upload.ts",
     "upload:watch": "powershell -ExecutionPolicy Bypass -File scripts/upload-watch.ps1",
     "upload:test:errors": "tsx src/scripts/cli-upload-errors.ts",
-    "codegen": "playwright codegen https://www.correoargentino.com.ar/MiCorreo/public/",
+    "codegen": "playwright codegen https://micorreo.correoargentino.com.ar/landing",
     "playwright:install": "playwright install chromium",
     "install:insecure-win": "set NODE_TLS_REJECT_UNAUTHORIZED=0&& npm install --strict-ssl=false && npm run playwright:install"
   },

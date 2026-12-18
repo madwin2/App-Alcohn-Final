@@ -107,6 +107,34 @@ ClientAliveInterval 15
 ClientAliveCountMax 3
 ```
 
+### PC con prioridad (selector de túnel)
+
+Desde 2026-12-18 los workers no usan `11080` directo sino el **selector**
+(`tunnel-chooser/`, pm2 `tunnel-chooser` en `/opt/tunnel-chooser`), que escucha
+en `127.0.0.1:11090` y por cada conexión usa el primer túnel que responde:
+
+1. `11081` → túnel propio de la PC con prioridad (hoy `DESKTOP-CAHF1EA`, la de
+   Julian: ~280 KB/s contra ~44–115 KB/s del túnel compartido).
+2. `11080` → túnel compartido de las demás PCs (respaldo automático si la PC con
+   prioridad está apagada).
+
+```env
+ANDREANI_PROXY_SERVER=socks5://127.0.0.1:11090
+MICORREO_PROXY_SERVER=socks5://127.0.0.1:11090
+```
+
+La PC con prioridad se instala con **clave propia** (no la compartida, que solo
+puede abrir `11080`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File services\andreani-worker\scripts\install-office-tunnel.ps1 -RemoteSocksPort 11081
+```
+
+y la línea de `C:\ProgramData\AlcohnTunel\autorizar-en-vps.txt` se agrega al
+`~/.ssh/authorized_keys` del VPS (permite solo abrir `127.0.0.1:11081`).
+Para cambiar de PC con prioridad: desinstalar en la vieja (`-Uninstall`), sacar su
+línea del VPS e instalar en la nueva.
+
 ### Como servicio (PCs fijas de la oficina)
 
 Solo en PCs **fijas de la oficina**: el túnel sale por la IP de donde esté la PC.

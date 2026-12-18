@@ -5,6 +5,9 @@ import { Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { checkPreparation } from '@/lib/programas/checkPreparation';
 import { updateStampFabricationSize } from '@/lib/supabase/services/programs.service';
+import { guardarVectorCorregido } from '@/lib/fresa/guardarCorregido';
+import { registrarEdicion } from '@/lib/supabase/services/vectorEdiciones.service';
+import { slugify } from '@/lib/vectorizacion/helpers';
 import { emptyDocument, reconcileMesa as reconcile, reflowMesa, type MesaPending as Pending, type MesaSource, type StampInfo } from '@/lib/programas/mesa';
 import { type PreparationDocument, type PreparationMachine, type PreparationRecord } from '@/lib/programas/preparation';
 import { generateProgramName } from '@/lib/programas/programName';
@@ -452,6 +455,13 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
         onSetup={() => setSetupOpen(true)}
         onOpenBoard={onOpenBoard}
         broncePiezas={broncePiezas}
+        onSaveVector={async ({ selloId, name, svg, original, previousUrl, fabricationMm, recipe }) => {
+          const file = new File([svg], `${slugify(name || 'vector')}-corregido.svg`, { type: 'image/svg+xml' });
+          await guardarVectorCorregido(selloId, file, previousUrl, fabricationMm);
+          // Registro para aprender de las ediciones (en segundo plano).
+          const target = { mode: 'fabricacion' as const, longSideMm: Math.max(fabricationMm.widthMm, fabricationMm.heightMm), stampType: recipe, alimento: recipe === 'ALIMENTO' };
+          void registrarEdicion({ origen: 'programas', selloId, original, final: svg, eleccion: 'manual', operaciones: [], propuestaVista: true, target, tipoSello: recipe, alimento: recipe === 'ALIMENTO' });
+        }}
       />
       <RemoveStampDialog
         open={!!deleting && deleting.stamps.length > 0}

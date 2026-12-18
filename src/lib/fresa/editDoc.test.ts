@@ -23,6 +23,9 @@ import {
   knifeCut,
   nearestSegment,
   pieceAt,
+  offsetHoles,
+  scaleRefsXY,
+  fittedFrame,
   type EditDoc,
 } from './editDoc';
 import { buildBlackRegion } from './analyze';
@@ -365,5 +368,45 @@ describe('herramientas de la barra', () => {
     const ell = addShape(d, 'ellipse', { minX: 3, minY: 3, maxX: 7, maxY: 7 })!;
     expect(area(ell.doc)).toBeCloseTo(1 + Math.PI * 4, 1);
     expect(computePieces(ell.doc, 0.01)).toHaveLength(2);
+  });
+
+  it('agranda y achica un solo agujero sin tocar el otro ni el contorno', () => {
+    // Pieza 10×4 con dos agujeros de 2×2.
+    const text = svg(`<path d="M0 0h10v4h-10z M1 1h2v2h-2z M6 1h2v2h-2z" fill-rule="evenodd"/>`, 10, 4);
+    const d = doc(text);
+    const [pc] = computePieces(d, 0.01);
+    expect(pc.refs).toHaveLength(3);
+    const hole = { piece: pc, ref: pc.refs[1] };
+    const grown = offsetHoles(d, [hole], -0.25, 1)!;
+    // 40 - 4 - 4 = 32; el primer agujero pasa a 2,5×2,5 (esquinas redondeadas: un poco menos).
+    const after = areaOf(serializeEditDoc(grown.doc));
+    expect(after).toBeLessThan(32 - 2);
+    expect(after).toBeGreaterThan(32 - 2.25 - 0.1);
+    const fresh = computePieces(grown.doc, 0.01);
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0].bounds).toEqual(pc.bounds);
+    const shrunk = offsetHoles(d, [hole], 0.25, 1)!;
+    expect(areaOf(serializeEditDoc(shrunk.doc))).toBeCloseTo(32 + 4 - 1.5 * 1.5, 1);
+  });
+
+  it('escala libre: estira solo a lo ancho', () => {
+    const d = doc(svg(`<path d="M1 1h4v4h-4z"/>`));
+    const [pc] = computePieces(d, 0.01);
+    const w = scaleRefsXY(d, pc.refs, 2, 1, 1, 1);
+    const b = docBounds(w, 0.01)!;
+    expect(b.maxX - b.minX).toBeCloseTo(8, 6);
+    expect(b.maxY - b.minY).toBeCloseTo(4, 6);
+  });
+
+  it('si lo editado se sale del rectángulo, el SVG se agranda en vez de cortarlo', () => {
+    const d = doc(svg(`<path d="M1 1h4v4h-4z"/>`, 20, 10));
+    const [pc] = computePieces(d, 0.01);
+    expect(fittedFrame(d)).toEqual({ width: '20mm', height: '10mm', viewBox: '0 0 20 10' });
+    const moved = translateRefs(d, pc.refs, 20, 0);
+    const f = fittedFrame(moved);
+    expect(f.viewBox).toBe('0 0 25 10');
+    expect(f.width).toBe('25mm');
+    expect(f.height).toBe('10mm');
+    expect(serializeEditDoc(moved)).toContain('viewBox="0 0 25 10"');
   });
 });

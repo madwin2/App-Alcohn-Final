@@ -4,7 +4,7 @@ import { groupZones, type CheckOutput } from './engine';
 import { REPASO_DEPTH_STEP_MM, REPASO_MIN_GAIN_MM, REPASO_MIN_RELATIVE, cutRadiusAtDepth, primaryProfile, type FresaAnalysisOptions, type FresaProfile, type MachiningRecipe } from './config';
 import { UM, bounds, components, difference, intersect, offset, opening, rect, regionArea, simplify, toPath64, union, type Paths64 } from './geometry';
 import type { Pt } from './pathData';
-import { buildLayout, layoutWords } from './layout';
+import { buildLayout, layoutWords, tallTextWords } from './layout';
 
 export type PassOutcome = 'sin_repaso' | 'repaso_sugerido' | 'revisar_rango' | 'revisar_diseno' | 'revisar_principal' | 'sin_receta';
 export interface RepasoCandidate {
@@ -128,7 +128,9 @@ export function repasoSelection(black: Paths64, white: Paths64, primary: FresaPr
   // de una palabra deja la marca despareja. Si una letra de la palabra lleva
   // repaso, lo llevan todas.
   if (selected.size) {
-    const words = layoutWords(buildLayout(black));
+    const layout = buildLayout(black);
+    // También las palabras de letras mucho más altas que el resto («DECOREP» sobre «MUEBLES»).
+    const words = [...layoutWords(layout), ...tallTextWords(layout)];
     for (const word of words) {
       if (word.some((id) => selected.has(id))) word.forEach((id) => selected.add(id));
     }

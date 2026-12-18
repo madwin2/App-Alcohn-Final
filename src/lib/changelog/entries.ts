@@ -1636,6 +1636,24 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     ],
   },
   {
+    id: 90,
+    date: '2026-12-03',
+    title: 'Dashboard comercial',
+    version: '2.08',
+    slides: [
+      {
+        heading: 'Comercial Web ahora es Comercial, con un dashboard',
+        body: 'En Comercial hay una página nueva, Dashboard: cuánto se gasta en publicidad por campaña y anuncio y qué vuelve (chats, mockups y compras), cómo convierte la web, cómo terminan los chats de WhatsApp según de dónde llegan y quién los atiende, y cómo viene el mes (facturado, gastos y gastos de Francisco). Lo de siempre sigue en Tienda web.',
+        icon: BarChart3,
+      },
+      {
+        heading: 'Cada anuncio dice cuánto aporta',
+        body: 'La pauta se muestra con IVA y cada anuncio tiene su aporte: lo vendido menos fabricación y publicidad, lo que deja para pagar sueldos y fijos. Arriba, la cuenta del mes: lo que aporta la pauta más el resto de las ventas, menos sueldos y fijos, da el resultado de Economía.',
+        icon: Target,
+      },
+    ],
+  },
+  {
     id: 91,
     date: '2026-12-11',
     title: 'Andreani en automático',
@@ -1668,6 +1686,157 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
         heading: 'Que no le llegue ningún WhatsApp automático',
         body: 'Al cargar un pedido, si marcás «No enviar aviso de confirmación», aparece otra casilla: «Tampoco mandar mensajes automáticos por el resto del pedido». Con esa marcada, al cliente no le llega ningún WhatsApp automático de ese pedido: ni diseño listo, ni pedido listo, ni envío, ni recordatorios.',
         icon: MessageCircle,
+      },
+    ],
+  },
+  {
+    id: 93,
+    date: '2026-12-14',
+    title: 'Mejoras del editor de vectores y de Programas',
+    version: '2.10',
+    slides: [
+      {
+        heading: 'Estirar sin mantener la proporción',
+        body: 'En «Editar a mano», lo elegido ahora tiene tiradores también en los lados: estiran solo a lo ancho o solo a lo alto. En las esquinas, con Shift apretado, se escala libre. Y si al separar o estirar letras algo queda fuera del rectángulo del dibujo, el archivo se agranda: ya no se corta.',
+        icon: Scaling,
+      },
+      {
+        heading: 'Elegir un hueco solo',
+        body: 'Doble clic adentro de un hueco (el ojo de una letra, un recorte interno) lo elige solo: se puede mover, escalar o, en Grosor, «+ Hueco» / «− Hueco» para agrandarlo o achicarlo en paralelo sin tocar el resto de la pieza.',
+        icon: Layers,
+      },
+      {
+        heading: 'Chequeo de fresa: de a un lugar',
+        body: 'En diseños con mucho detalle, la corrección automática se puede cancelar. Y si elegís un lugar en la lista, aparece «Corregir solo este lugar», que es mucho más rápido.',
+        icon: Wand2,
+      },
+      {
+        heading: 'Lo que corregís en la Mesa queda en el sello',
+        body: 'Al corregir un vector desde la Mesa de Programas, «Usar y guardar en el sello» lo guarda en el sello: Producción ya muestra el vector corregido y es el que se usa de ahí en adelante, también si se rehace.',
+        icon: Wand2,
+      },
+      {
+        heading: 'Repaso completo por defecto',
+        body: 'En la Mesa de Programas, cada sello arranca con «Repaso completo» de la 0,2. Si el chequeo ve que alcanza con menos, te lo sugiere abajo de las opciones. En Asignar fotos ya no aparecen las pruebas internas.',
+        icon: ImageIcon,
+      },
+    ],
+  },
+  {
+    id: 94,
+    date: '2026-12-18',
+    title: 'Editor de muestras',
+    version: '2.11',
+    slides: [
+      {
+        heading: 'Mockups ahora es un editor',
+        body: 'Cargás el logo y lo retocás ahí mismo, como en Photoshop: pincel, goma, seleccionar y mover letras, engrosar o afinar. Podés tener varias muestras abiertas en pestañas y quedan guardadas si recargás.',
+        icon: PencilRuler,
+      },
+      {
+        heading: 'Ves si la fresa pasa, antes de mandarla',
+        body: 'Cada medida dice si sale bien, cuántos problemas graves tiene y cuántos se notan. En el logo se marcan en rojo y amarillo; tocás uno y te lleva ahí. También te dice desde qué medida sale sin problemas graves.',
+        icon: ScanSearch,
+      },
+      {
+        heading: 'Generar usa lo que editaste',
+        body: 'La muestra se arma con tu dibujo, con medidas y precios, y queda en el historial. Por ahora no se le manda sola al cliente por WhatsApp: mandásela vos. Si a una medida le quedan problemas graves, te avisa antes. En el historial, clic derecho → «Abrir en el editor» para retocar una muestra vieja.',
+        icon: Wand2,
+      },
+    ],
+  },
+  {
+    id: 95,
+    date: '2026-12-18',
+    title: 'Muestras en más materiales y productos',
+    version: '2.12',
+    slides: [
+      {
+        heading: 'Más materiales y en productos',
+        body: 'Las muestras salen con el generador nuevo de la web: cuero, madera, cuerina, cartón, cerámica, lacre, jabón, pan, fruta, hielo y chocolate, y el logo puesto en productos (billetera, cinturón, tabla de picada, taza, caja kraft y más) a la medida real.',
+        icon: Package,
+      },
+      {
+        heading: 'Si la fresa no pasa, sale rellenado',
+        body: 'Ya no hace falta corregir todo para mandar la muestra: las imágenes se arman como va a quedar el sello a la medida marcada, con lo que la fresa no saca rellenado. Cada medida dice qué parte se rellena (baja al agrandar).',
+        icon: ScanSearch,
+      },
+      {
+        heading: 'Solo pintado, sin círculos',
+        body: 'En el logo, lo que no sale se pinta de rojo (grave) o naranja (se nota). Tocás un lugar de la lista y el logo se acerca ahí.',
+        icon: PencilRuler,
+      },
+    ],
+  },
+  {
+    id: 96,
+    date: '2026-12-18',
+    title: 'Texto, formas, pluma y colores en Mockups',
+    version: '2.13',
+    slides: [
+      {
+        heading: 'Texto con fuentes, recto o en arco',
+        body: 'Herramienta Texto (T): elegís la fuente (también las de tu compu o un archivo), el alto en mm del sello y si va recto o en arco arriba/abajo, como en los sellos redondos. Además Forma (U: rectángulo, círculo, línea) y Pluma (P: trazados con curvas). Se ven en azul hasta que tocás Aplicar o Enter. Para un sello solo de texto: Empezar en blanco.',
+        icon: Type,
+      },
+      {
+        heading: 'Colores: elegís qué queda',
+        body: 'Con Colores ves el logo original en colores y elegís cuáles quedan en negro (en el sello) y cuáles en blanco. Sirve para fotos o logos de varios colores.',
+        icon: ImageIcon,
+      },
+      {
+        heading: 'La muestra en grande y al instante',
+        body: 'Ver muestra (arriba a la derecha) muestra las imágenes en grande y se actualizan solas al cambiar la medida o el dibujo; en productos ves el logo al instante mientras se arma. Guardar usa esas imágenes, así que es mucho más rápido.',
+        icon: ZoomIn,
+      },
+    ],
+  },
+  {
+    id: 97,
+    date: '2026-12-18',
+    title: 'En la muestra solo se rellena lo rojo',
+    version: '2.14',
+    slides: [
+      {
+        heading: 'Lo naranja es solo aviso',
+        body: 'Lo rojo (grave) hay que corregirlo: si no, en la muestra sale rellenado como va a quedar el sello. Lo naranja (detalle fino) se marca para que lo veas, pero en la muestra sale como está dibujado.',
+        icon: ScanSearch,
+      },
+      {
+        heading: 'Menos rojo de mentira',
+        body: 'Las líneas finas y borrosas del logo ya no se marcan como problemas graves (antes se leían cortadas en pedacitos), y una rendija al límite de la fresa sale en naranja, no en rojo.',
+        icon: Wand2,
+      },
+    ],
+  },
+  {
+    id: 98,
+    date: '2026-12-18',
+    title: 'Capas y versiones en Mockups',
+    version: '2.15',
+    slides: [
+      {
+        heading: 'Texto y formas como capas',
+        body: 'Lo que hacés con Texto, Forma o Pluma queda como capa: la podés volver a tocar cuando quieras, ocultar, subir o bajar, o pasar al dibujo para retocarla con pincel. La lista está abajo a la derecha del lienzo.',
+        icon: Layers,
+      },
+      {
+        heading: 'Cada muestra guarda sus versiones',
+        body: 'Cada vez que guardás queda una versión nueva y ninguna se pisa. Si abrís la muestra de un compañero desde el Historial y la cambiás, se guarda como versión 2 y la de él queda igual. El botón Versiones muestra todas, quién la hizo y cuándo.',
+        icon: RefreshCw,
+      },
+    ],
+  },
+  {
+    id: 99,
+    date: '2026-12-18',
+    title: 'Chequeo de fresa: «partes que se pegan»',
+    version: '2.16',
+    slides: [
+      {
+        heading: 'Partes, no solo letras',
+        body: 'El aviso ahora dice «Partes que se pegan»: pueden ser letras o cualquier parte del dibujo. Y los pedacitos de una línea finita que se desvanece ya no se marcan como partes que se pegan.',
+        icon: ScanSearch,
       },
     ],
   },
