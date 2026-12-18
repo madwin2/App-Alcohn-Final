@@ -2,47 +2,47 @@
 
 [← Volver al índice](README.md)
 
-El **Generador de Mockups** arma, a partir del logo de un cliente, imágenes de cómo quedaría el sello marcado en **cuero** y en **madera**, con las **medidas y precios**. Reemplaza hacer la muestra en Photoshop. Se llega desde **Mockups** en el menú.
+El **Generador de Mockups** es un editor para armar la muestra del cliente: cargás el logo, lo retocás como en Photoshop hasta que la fresa pase por todos lados, y la app arma las imágenes en **cuero** y **madera** con **medidas y precios**. Se llega desde **Mockups** en el menú.
+
+La idea: que lo que aprueba el cliente **ya se pueda mecanizar**, así después no hay que tocar el logo en Vectorización ni en Aspire.
 
 ## La pantalla
 
-- Arriba, **tarjetas**: cada una es una muestra en curso. Podés tener varias abiertas a la vez (una por cliente).
-- Abajo, el **Historial** de todas las muestras (de la app y de la tienda web), con buscador (**Buscar por nombre, WhatsApp o ID…**). Clic derecho sobre una muestra: **Descargar archivo base** o **Descargar archivo optimizado**.
+- Arriba, el **editor**. Cada muestra es una **pestaña** (podés tener varias abiertas, una por cliente; **+** abre otra). Si recargás la página, siguen ahí.
+- A la izquierda, las **herramientas**; al medio, el **logo**; a la derecha, los **datos**, las **medidas** y el **chequeo de fresa**.
+- Abajo (rueda del mouse fuera del editor, **Av Pág** o **Historial**), el **Historial** de todas las muestras (de la app y de la tienda web), con buscador. Clic derecho sobre una muestra: **Abrir en el editor**, **Descargar archivo base** o **Descargar archivo optimizado**.
 
 ## Hacer una muestra
 
-### Paso 1: cargar el logo
+1. **Cargá el logo**: arrastralo, pegalo con **Ctrl+V** o tocá **Elegir imagen**. Sirve un PNG exportado de Photoshop con fondo transparente (el color no importa) o cualquier imagen con fondo liso. Si el logo es claro sobre fondo oscuro, la app lo da vuelta sola; si no, **⋯ → Invertir**.
+2. Completá **Nombre** (si lo dejás vacío, la IA sugiere uno), **WhatsApp** y **Material** (**Cuero**, **Madera** o **Ambos**). El WhatsApp queda guardado con la muestra, pero **por ahora no se le manda nada al cliente**: mandale las imágenes vos desde el WhatsApp de la empresa.
+3. Elegí las **medidas**: **4 · 6 · 8** (lado largo de 4, 6 y 8 cm) o **Ancho** con un número (cotiza ese ancho, 1 cm menos y 1 cm más). Tildá las que van en el mensaje.
+4. Mirá el **chequeo de fresa**: cada medida dice **sale bien**, cuántos problemas **graves** tiene y cuántos **se notan**. Tocá una medida para ver sus problemas en el logo: **rojo** = grave (cambia lo que se lee, por ejemplo una e que se ve como c), **amarillo** = se nota pero se lee. Abajo dice **Sin graves desde X cm**: desde esa medida el logo sale sin problemas graves tal como está.
+5. **Corregí** lo que haga falta (ver herramientas). El chequeo se actualiza solo a medida que editás.
+6. Tocá **Generar mockup**. Si a alguna medida tildada le quedan graves, te avisa: corregilo, destildá esa medida o tocá **Generar igual**.
+7. Aparecen las imágenes en cuero y madera (clic para abrirlas) y la muestra queda en el Historial. **Nueva muestra** abre otra pestaña.
 
-En una tarjeta:
+## Herramientas
 
-1. **Logo**: arrastrá la imagen, pegala con **Ctrl+V** o tocá **Elegir imagen**.
-2. **Nombre**: el nombre del diseño (la IA sugiere uno).
-3. **WhatsApp** del cliente. ⚠️ Si lo completás, **al terminar se le manda la muestra por WhatsApp automáticamente**. Si preferís mandarla vos, dejalo vacío.
-4. **Ancho** (opcional, en cm): vacío = la app cotiza **4, 6 y 8 cm**; con un número, cotiza ese ancho.
-5. **Material**: **Cuero**, **Madera** o **Ambos**.
-6. **Omitir análisis**: usa el archivo tal cual, sin validarlo ni limpiarlo con IA. Usalo cuando el logo ya viene limpio.
-7. Tocá **Generar mockup**.
+| Herramienta | Tecla | Para qué |
+|---|---|---|
+| **Mover** | V | Arrastrar lo seleccionado. Sin selección, mueve la vista; un clic en un círculo del chequeo lo marca. |
+| **Rectángulo** / **Lazo** | M / L | Seleccionar una parte (una letra, una línea de texto) para moverla, borrarla (**Supr**) o engrosarla/afinarla. Adentro de la selección también se arrastra. Flechas: mover de a un poquito (Shift: más). **Esc** deselecciona. |
+| **Pincel** / **Goma** | B / E | Pintar o borrar. El tamaño está en **mm del sello** (el número debajo; **[** y **]** lo cambian). Con **Alt** apretado, el pincel borra y la goma pinta. Con una selección, solo pinta adentro. |
+| **Mano** | H o Espacio | Mover la vista. La **rueda** hace zoom; **0** muestra todo. |
+| **Engrosar / Afinar** | | Engrosa o afina 0,05 mm todo el logo (o lo seleccionado). **Afinar** abre espacios y ojos sin tocar los trazos finos. |
+| **Ojo** | F | Mostrar u ocultar el chequeo. |
+| **Original de fondo** | | Ver el logo que mandó el cliente, transparente, debajo. |
+| **⋯** | | **Limpiar con IA** / **Simplificar con IA** (desde el original), **Invertir**, **Volver al original**, **Cambiar el logo**, **Descargar dibujo** (PNG para seguir en Photoshop). |
 
-La app controla que el logo sea oscuro sobre fondo claro, lo limpia (con IA; si falla, con un procesamiento propio), lo mide y calcula los precios.
+**Ctrl+Z** deshace y **Ctrl+Y** rehace (también lo que hizo la IA).
 
-### Paso 2: revisar
+## Cómo corregir lo más común
 
-Cuando dice **Listo para revisar**, se ven el **Original** y el **Óptimo** (el trazo limpio), y las **Medidas y precios**.
-
-- Si el trazo quedó bien: **Aprobado — generar mockup**.
-- Si no:
-  - **Rehacer optimización**: vuelve a limpiarlo.
-  - **Simplificar con IA**: lo simplifica más (útil en logos con mucho detalle). Si no convence, **Rehacer simplificación**.
-- Elegí qué medidas van en el mensaje de WhatsApp (por defecto, las tres).
-
-### Paso 3: resultado
-
-Aparecen las imágenes en **Cuero** y **Madera**, con **Abrir archivo** para verlas o bajarlas. Queda guardada en el Historial.
-
-🤖 Si cargaste el WhatsApp, al cliente le llegan las imágenes con las medidas elegidas.
-
-**Nueva creación en esta tarjeta** limpia la tarjeta para otro cliente.
+- **Letras que se pegan**: seleccioná una letra con el lazo y movela un poco con las flechas, o probá **Afinar**.
+- **Hueco que se tapa** (el ojo de una e, a, o): con la goma chica agrandá el ojo, o **Afinar** esa letra seleccionada.
+- **Letra demasiado chica**: a esa medida no se lee. Agrandá esa parte (o el texto chico) o vendé una medida más grande: mirá **Sin graves desde X cm**.
 
 ## Muestras de la tienda web
 
-Los clientes también pueden generar muestras en la tienda web. Aparecen en el Historial y en [Comercial Web](10-comercial-web.md). A esos clientes el bot les escribe solo unos 10 minutos después si no compraron.
+Los clientes también pueden generar muestras en la tienda web. Aparecen en el Historial y en [Comercial](10-comercial.md). A esos clientes el bot les escribe solo unos 10 minutos después si no compraron.

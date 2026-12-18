@@ -12,6 +12,18 @@
 - **Impacto**: bajo.
 - Respuesta: El generador de muestras de la app se usa para hacer muestras rapidas para mis vendedores. Por ejemplo un cliente manda un logo en vez de ellos usar phosotshop directamente lo suben ahi y el generador de muestras devuelve la muestra con medidas y precios. Y se lo manda directo al cliente una vez que se confirma. Es una opcion para ahorra tiempo.
 
+### Q-MOCK-003
+- **Módulo**: Mockups (editor de muestras) · **Estado**: abierta (2026-12-18)
+- **Pregunta**: Si a una medida que se le manda al cliente le quedan problemas **graves** de fresa, ¿la muestra se puede mandar igual? Hoy el editor pide confirmar («Generar igual») pero no lo impide. ¿Debería bloquear, o mandar solo las medidas que salen bien, o avisarle al cliente desde qué medida sale bien?
+- **Impacto**: medio (lo que el cliente aprueba es lo que después hay que fabricar).
+- **Por qué importa**: si se manda una medida que no sale, el problema vuelve a aparecer en Vectorización o en Aspire, que es justo lo que el editor busca evitar.
+
+### Q-MOCK-004
+- **Módulo**: Mockups (editor de muestras) · **Estado**: abierta (2026-12-18)
+- **Pregunta**: ¿Cómo se le manda la muestra al cliente ahora que el WhatsApp va por la API de Meta? ¿Hay (o se arma) una plantilla de Meta con imagen para `mockups_listos`, o la manda el vendedor a mano?
+- **Impacto**: medio.
+- **Por qué importa**: el envío viejo (webhook `mockups_listos` al bot) ya no funciona según Julián. Mientras tanto el editor **no manda nada**: guarda el WhatsApp en la solicitud y deja la muestra en el historial (`ENVIAR_POR_WHATSAPP = false` en `src/app/mockups/editor/generarMuestra.ts`).
+
 ### Q-COM-001
 - **Módulo**: Comercial · **Estado**: documentada (2026-09-28)
 - **Pregunta**: ¿Qué hace el equipo con la lista de Potenciales (llamar, escribir, nada)? ¿La prioridad caliente/tibio/frío refleja su criterio?

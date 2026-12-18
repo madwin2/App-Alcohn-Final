@@ -1,0 +1,39 @@
+# ADR-032 · Editor de muestras con chequeo de fresa por píxeles
+
+Fecha: 2026-12-18. Estado: **implementada en código** (sin desplegar); falta probar el recorrido completo de «Generar mockup» con sesión iniciada.
+
+## Problema
+
+Lo que más tiempo lleva al armar un programa es corregir vectores: letras que se pegan, ojos que se tapan, detalles que la fresa no saca. Se descubren tarde (al vectorizar o en Aspire), cuando el cliente ya aprobó la muestra, y entonces cualquier cambio es «tocarle el logo» sin que lo vea.
+
+Los vendedores hacen las muestras en **Photoshop**, no en el Generador de Mockups, porque necesitan tocar detalles y el generador era cerrado: la IA limpiaba el logo y solo se podía aprobar o rehacer. El generador trabaja con imágenes, no con SVG, y vectorizar cada muestra no tiene sentido por costo (conversación con el dueño, 2026-12-18).
+
+## Decisión (dueño, 2026-12-18)
+
+- La parte de arriba de **Mockups** pasa a ser un **editor de muestras** («Photoshop chico»): pestañas con varias muestras, pincel, goma, selección rectangular y lazo, mover, engrosar/afinar 0,05 mm, invertir, deshacer, IA (limpiar/simplificar desde el original), zoom. Abajo queda el **Historial** como estaba. Las cuatro tarjetas se sacaron.
+- El editor trae el **chequeo de fresa por píxeles**, el mismo criterio que el de vectores (`analyzeBlackRegion`) llevado a una grilla (`src/lib/fresa/raster/`): apertura del blanco con un círculo del espacio mínimo (0,45 mm con repaso), ojos por el círculo más grande que entra, y la misma clasificación (esquina, ángulo, letras que se pegan con largo de contacto, rincón). Corre en un Web Worker a cada una de las tres medidas y se actualiza solo al editar.
+- La imagen se lleva a una grilla de trabajo de 0,02 mm por píxel (máx. 2400 px), así el chequeo no depende del tamaño del archivo. Si la imagen tiene menos de ~0,075 mm por píxel a esa medida, avisa que es aproximado.
+- Cada medida muestra precio y resultado («sale bien» / graves / se nota) y la app busca **desde qué lado largo sale sin graves**.
+- «Generar mockup» sube el original y el **dibujo del editor como optimizado** (negro sobre blanco), cotiza, arma los mockups y los deja en el historial. El aviso por WhatsApp (`mockups_listos`) quedó **apagado** a pedido de Julián hasta armarlo con la API de Meta ([Q-MOCK-004](../14-open-questions/comercial-web.md#q-mock-004)). No hay paso de aprobación aparte: el editor es la aprobación. Si quedan graves en una medida que se manda, pide confirmar («Generar igual»), no bloquea ([Q-MOCK-003](../14-open-questions/comercial-web.md#q-mock-003)).
+- El resultado del chequeo por medida se guarda en `mockup_solicitudes.validacion.chequeo_fresa` (sin migración: es un JSON que ya existía).
+- «Afinar» no afina trazos finos (de menos de ~0,4 mm, `MIN_BLACK_WIDTH_MM`) que están lejos de una parte gruesa, igual que la corrección de vectores.
+
+## Validación
+
+- `analyzeRaster.test.ts`: figuras dibujadas como polígonos (dos letras a 0,25–0,7 mm, ojos de 0,3/0,55/0,9 mm, letras que se tocan en un punto, una V, una ranura) dan **lo mismo** que el chequeo de vectores, a 0,02 y 0,035 mm por píxel.
+- `casosReales.raster.test.ts`: tres logos reales (`4708`, `la-maria-toro`, `magui-lucero`) a 25 y 40 mm dan casi los mismos lugares que vectores (La María Toro a 25 mm: vectores 14 graves / 15 se nota, píxeles 13 / 15). Las diferencias son casos al límite de la grilla.
+- Tiempo: ~250 ms por medida con una imagen de 4000 px.
+
+## Alternativas descartadas
+
+- **Plugin de Photoshop (UXP)**: los vendedores tienen versiones distintas y no todas originales; los paneles se instalan con el instalador de Adobe que viene con Creative Cloud y en esas copias suele no andar. Además habría que mantener otro código e instalarlo en cada PC.
+- **Página de chequeo aparte** (exportar PNG de Photoshop y arrastrarlo): es el paso intermedio; el dueño eligió directamente el editor en Mockups.
+- **Corregir solo con IA de imágenes** (gpt-image): no es exacta en décimas de mm y puede cambiar la esencia del logo. Queda como botón («Limpiar/Simplificar con IA»), siempre con el chequeo después.
+- **Vectorizar cada muestra para usar el chequeo de vectores**: caro e innecesario.
+
+## Consecuencias
+
+- `src/app/mockups/MockupSlotCard.tsx` y `mockupSlotDraft.ts` se eliminaron. Los borradores ahora se guardan en el navegador (IndexedDB `alcohn-muestras`), por computadora.
+- La solicitud se crea recién al generar (antes se creaba al analizar). Ya no se usa `validateLogoForMockup` ni el estado `pendiente_aprobacion` desde la app.
+- Clic derecho en el historial: **Abrir en el editor** (carga el optimizado como una muestra nueva).
+- Si la muestra ya sale bien a la medida que se vende, el vector que llega a Vectorización debería necesitar mucho menos retoque. Medirlo con el registro de ediciones ([ADR-028](ADR-028-registro-de-ediciones-de-vectores.md)).

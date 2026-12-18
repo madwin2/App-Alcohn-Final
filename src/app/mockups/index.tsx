@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Download, Plus, Search, X } from 'lucide-react';
+import { Download, PenTool, Search } from 'lucide-react';
 import { AppMain } from '@/components/layout/AppMain';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,19 +16,13 @@ import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils/cn';
 import { downloadMockupAsset, hasMockupHistoryPreview, resolveMockupStorageRef } from '@/lib/utils/mockupStorage';
 import { listMockupSolicitudes, resolveMockupWhatsapp, type MockupSolicitudListRow } from '@/lib/supabase/services/mockupSolicitudes.service';
-import { MockupSlotCard, type MockupSlotHandle } from './MockupSlotCard';
 import { MockupStorageImage } from './MockupStorageImage';
+import { MuestrasWorkspace, type MuestrasWorkspaceHandle } from './editor/MuestrasWorkspace';
 import {
   MOCKUP_STRIP_SHEET_MS,
   StripCardAtmosphere,
   stripFadeKindForPage,
 } from './StripCardAtmosphere';
-import { LS_ALT_MEDIDAS } from './mockupPageShared';
-import { compactMockupSlotStorageAfterClose, MOCKUP_PAGE_SLOT_COUNT_KEY } from './mockupSlotDraft';
-
-const SLOT_TITLES = ['Creación 1', 'Creación 2', 'Creación 3', 'Creación 4'] as const;
-const MAX_MOCKUP_SLOTS = 4;
-
 const WHEEL_COOLDOWN_MS = 750;
 
 /** Traemos más filas y filtramos las vacías para llenar el historial con muestras reales. */
@@ -37,17 +31,6 @@ const HISTORY_DISPLAY_LIMIT = 180;
 
 const MOCKUPS_SHEET_TWEEN =
   'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform';
-
-function readInitialSlotCount(): number {
-  if (typeof window === 'undefined') return 1;
-  try {
-    const n = Number(localStorage.getItem(MOCKUP_PAGE_SLOT_COUNT_KEY));
-    if (Number.isFinite(n) && n >= 1 && n <= MAX_MOCKUP_SLOTS) return n;
-  } catch {
-    /* ignore */
-  }
-  return 1;
-}
 
 type MockupThumbKind = 'mockup_cuero' | 'mockup_madera' | 'optimized' | 'base';
 
@@ -90,7 +73,7 @@ async function downloadBaseMockupFile(item: MockupSolicitudListRow): Promise<voi
   await downloadMockupAsset(item, 'base', baseDownloadFilename(item));
 }
 
-function HistoryItemCell({ item }: { item: MockupSolicitudListRow }) {
+function HistoryItemCell({ item, onOpenInEditor }: { item: MockupSolicitudListRow; onOpenInEditor: () => void }) {
   const { toast } = useToast();
   const thumb = thumbKind(item);
   const canDownloadOptimized = hasOptimizedAsset(item);
@@ -180,7 +163,7 @@ function HistoryItemCell({ item }: { item: MockupSolicitudListRow }) {
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div
-          title="Clic derecho: descargar archivos"
+          title="Clic derecho: abrir en el editor o descargar archivos"
           className={cn(
             'group block w-full min-w-0 max-w-full rounded-3xl outline-none [-webkit-tap-highlight-color:transparent] ring-offset-0 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-0',
           )}
@@ -189,6 +172,10 @@ function HistoryItemCell({ item }: { item: MockupSolicitudListRow }) {
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="z-[200]">
+        <ContextMenuItem disabled={!canDownloadOptimized && !canDownloadBase} onSelect={onOpenInEditor}>
+          <PenTool className="mr-2 h-4 w-4" aria-hidden />
+          Abrir en el editor
+        </ContextMenuItem>
         <ContextMenuItem
           disabled={!canDownloadBase}
           onSelect={() => void handleDownloadBase()}
@@ -210,8 +197,6 @@ function HistoryItemCell({ item }: { item: MockupSolicitudListRow }) {
 
 export default function MockupsPage() {
   const [history, setHistory] = useState<MockupSolicitudListRow[]>([]);
-  const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
-  const [slotCount, setSlotCount] = useState(readInitialSlotCount);
 
   /** 0 = carril en página de creaciones. 1 = carril en historial (misma transición vertical que entre páginas de muestras). */
   const [tanda, setTanda] = useState(0);
@@ -222,20 +207,9 @@ export default function MockupsPage() {
   const [historyGridRows, setHistoryGridRows] = useState(2);
   const [historyPagePx, setHistoryPagePx] = useState(400);
 
-  const slotRefs = useRef<(MockupSlotHandle | null)[]>([null, null, null, null]);
+  const workspaceRef = useRef<MuestrasWorkspaceHandle>(null);
   const historyViewportRef = useRef<HTMLDivElement>(null);
   const wheelCooldownRef = useRef(false);
-
-  const slotRefCallbacks = useMemo(
-    () =>
-      [0, 1, 2, 3].map(
-        (_, i) =>
-          (instance: MockupSlotHandle | null) => {
-            slotRefs.current[i] = instance;
-          },
-      ),
-    [],
-  );
 
   const refreshHistory = useCallback(async () => {
     const { data, error } = await listMockupSolicitudes(HISTORY_FETCH_LIMIT);
@@ -251,44 +225,6 @@ export default function MockupsPage() {
   useEffect(() => {
     void refreshHistory();
   }, [refreshHistory]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(MOCKUP_PAGE_SLOT_COUNT_KEY, String(slotCount));
-    } catch {
-      /* ignore */
-    }
-  }, [slotCount]);
-
-  const closeCreationSlot = useCallback(
-    (index: number) => {
-      if (slotCount <= 1) return;
-      compactMockupSlotStorageAfterClose(index, slotCount);
-      setSlotCount((c) => c - 1);
-      setHoveredSlot(null);
-    },
-    [slotCount],
-  );
-
-  useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      const items = event.clipboardData?.items;
-      if (!items) return;
-      for (const item of Array.from(items)) {
-        if (item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) {
-            if (hoveredSlot === null) return;
-            const target = slotRefs.current[hoveredSlot];
-            target?.acceptFile(file);
-            break;
-          }
-        }
-      }
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [hoveredSlot]);
 
   const filteredHistory = useMemo(() => {
     const q = historyQuery.trim().toLowerCase();
@@ -429,7 +365,9 @@ export default function MockupsPage() {
       }, WHEEL_COOLDOWN_MS);
     };
 
-    const shouldIgnoreWheelForFocus = () => {
+    const shouldIgnoreWheelForFocus = (e: WheelEvent) => {
+      // El editor usa la rueda para el zoom.
+      if (e.target instanceof Element && e.target.closest('[data-mockup-editor]')) return true;
       const ae = document.activeElement;
       if (ae instanceof HTMLTextAreaElement) return true;
       if (ae instanceof HTMLInputElement && ae.closest('[data-mockup-history-search]')) return true;
@@ -438,7 +376,7 @@ export default function MockupsPage() {
 
     const handleWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) < 5) return;
-      if (shouldIgnoreWheelForFocus()) return;
+      if (shouldIgnoreWheelForFocus(e)) return;
 
       e.preventDefault();
       if (wheelCooldownRef.current) return;
@@ -465,6 +403,8 @@ export default function MockupsPage() {
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) {
         return;
       }
+      // En la hoja del editor las flechas y Inicio son del editor.
+      if (tanda === 0 && e.key !== 'PageDown' && e.key !== 'PageUp') return;
       if (e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault();
         if (wheelCooldownRef.current) return;
@@ -505,10 +445,9 @@ export default function MockupsPage() {
               <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Generador de Mockups</h1>
               <p
                 className="text-xs text-muted-foreground sm:text-sm max-w-2xl line-clamp-2"
-                title={`Rodá hacia abajo (o flechas) para el historial. Medidas: ${LS_ALT_MEDIDAS}.`}
               >
-                Rodá hacia abajo o &quot;Historial&quot;: mismo deslizamiento vertical que entre páginas de muestras.
-                Medidas: {LS_ALT_MEDIDAS}.
+                Retocá el logo hasta que la fresa pase por todos lados y generá la muestra. El historial está abajo (rueda fuera
+                del editor, Av Pág o «Historial»).
               </p>
             </div>
             <Button
@@ -554,84 +493,12 @@ export default function MockupsPage() {
                   style={{ height: historyPagePx }}
                   aria-hidden={stripOffsetIndex !== 0}
                 >
-                  <div
-                    className="grid h-full min-h-0 w-full min-w-0 content-start justify-items-stretch gap-3 sm:gap-4 [grid-template-columns:repeat(1,minmax(0,1fr))] sm:[grid-template-columns:repeat(2,minmax(0,1fr))] xl:[grid-template-columns:repeat(4,minmax(0,1fr))] xl:auto-rows-[minmax(0,1fr)]"
-                    onMouseLeave={() => setHoveredSlot(null)}
+                  <StripCardAtmosphere
+                    kind={stripFadeKindForPage(0, sheetAnim)}
+                    className="flex h-full min-h-0 w-full min-w-0 max-w-full rounded-2xl"
                   >
-                    {[0, 1, 2, 3].map((i) => {
-                      const title = SLOT_TITLES[i];
-                      const isCard = i < slotCount;
-                      const isAddCell = i === slotCount && slotCount < MAX_MOCKUP_SLOTS;
-                      const creationsFade = stripFadeKindForPage(0, sheetAnim);
-                      const creationsStagger = i * 22;
-                      return (
-                        <div
-                          key={i}
-                          className="group/mockup-slot relative flex min-h-0 min-w-0 w-full max-w-full rounded-2xl xl:h-full"
-                          onMouseEnter={() => {
-                            if (isCard) setHoveredSlot(i);
-                            else setHoveredSlot(null);
-                          }}
-                        >
-                          <StripCardAtmosphere
-                            kind={creationsFade}
-                            staggerMs={creationsStagger}
-                            className="flex h-full min-h-0 w-full min-w-0 max-w-full rounded-2xl"
-                          >
-                            {isCard ? (
-                              <MockupSlotCard
-                                key={`mockup-slot-${i}-${slotCount}`}
-                                ref={slotRefCallbacks[i]}
-                                slotIndex={i}
-                                title={title}
-                                onHistoryRefresh={refreshHistory}
-                                isPasteTarget={hoveredSlot === i}
-                              />
-                            ) : isAddCell ? (
-                              <div className="group relative flex h-full min-h-0 w-full max-w-full items-center justify-center rounded-2xl">
-                                <div
-                                  className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.06] opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100"
-                                  aria-hidden
-                                />
-                                <button
-                                  type="button"
-                                  className="relative z-10 flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-white/15 text-foreground shadow-lg backdrop-blur-md transition-transform hover:scale-105 active:scale-95"
-                                  onClick={() => setSlotCount((c) => Math.min(MAX_MOCKUP_SLOTS, c + 1))}
-                                  title={`Agregar tarjeta (máx. ${MAX_MOCKUP_SLOTS})`}
-                                >
-                                  <Plus className="h-6 w-6" aria-hidden />
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="hidden h-full min-h-0 w-full max-w-full xl:block" aria-hidden />
-                            )}
-                          </StripCardAtmosphere>
-                          {isCard && slotCount > 1 ? (
-                            <button
-                              type="button"
-                              className={cn(
-                                'absolute right-2 top-2 z-[35] flex h-8 w-8 items-center justify-center rounded-full',
-                                'border border-border/55 bg-background/92 text-foreground shadow-md backdrop-blur-sm',
-                                'pointer-events-none opacity-0 transition-opacity duration-200 ease-out',
-                                'hover:bg-muted/95 active:scale-95',
-                                'group-hover/mockup-slot:pointer-events-auto group-hover/mockup-slot:opacity-100',
-                                'focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                              )}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                closeCreationSlot(i);
-                              }}
-                              title="Cerrar tarjeta"
-                              aria-label={`Cerrar ${title}`}
-                            >
-                              <X className="h-4 w-4" strokeWidth={2.25} aria-hidden />
-                            </button>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
+                    <MuestrasWorkspace ref={workspaceRef} active={tanda === 0} onHistoryRefresh={refreshHistory} />
+                  </StripCardAtmosphere>
                 </div>
 
                 {historyStripPages.map((page, pi) => {
@@ -675,7 +542,13 @@ export default function MockupsPage() {
                                   rowsInPage={rowsThisPage}
                                   className="w-full min-w-0 max-w-full rounded-3xl"
                                 >
-                                  <HistoryItemCell item={item} />
+                                  <HistoryItemCell
+                                    item={item}
+                                    onOpenInEditor={() => {
+                                      workspaceRef.current?.openFromHistory(item);
+                                      setTanda(0);
+                                    }}
+                                  />
                                 </StripCardAtmosphere>
                               );
                             })}

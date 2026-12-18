@@ -1,6 +1,6 @@
 # Generador de Mockups
 
-> Ruta: `/mockups` · Página: `src/app/mockups/index.tsx`, `MockupSlotCard.tsx` · Servicio: `src/lib/supabase/services/mockupSolicitudes.service.ts` · Pipeline: `src/lib/utils/mockupPipeline.ts`, `mockupPythonLikeEffects.ts` · API: `api/optimize-logo.js`, `api/simplify-logo.js`, `api/suggest-mockup-name.js`
+> Ruta: `/mockups` · Página: `src/app/mockups/index.tsx`, editor en `src/app/mockups/editor/` · Chequeo de fresa por píxeles: `src/lib/fresa/raster/` · Servicio: `src/lib/supabase/services/mockupSolicitudes.service.ts` · Pipeline: `src/lib/utils/mockupPipeline.ts`, `mockupPythonLikeEffects.ts` · API: `api/optimize-logo.js`, `api/simplify-logo.js`, `api/suggest-mockup-name.js`
 > Workflow: [WF-09](../../03-workflows/WF-09-mockup-y-contacto-comercial.md)
 
 ## Propósito
@@ -10,34 +10,33 @@
 
 ✅ Herramienta de **ventas**: a partir del logo de un potencial cliente, generar imágenes de cómo quedaría el sello marcado en **cuero** y en **madera**, con una **cotización** para varias medidas, y mandárselas por WhatsApp. La misma tabla (`mockup_solicitudes`) la usa el **generador de muestras de la tienda web** (`origen='web'`).
 
-## Pantalla
+## Pantalla (✅ desde 2026-12-18, [ADR-032](../../13-decisions/ADR-032-editor-de-muestras-con-chequeo-de-fresa.md))
 
-- Varias **tarjetas** (slots) en paralelo, cada una es una solicitud; debajo, **Historial** con búsqueda.
-- Por tarjeta: imagen (archivo o pegar del portapapeles), WhatsApp del cliente, ancho deseado (vacío = alternativas 4 / 6 / 8 cm), opción "omitir análisis" (usar el archivo tal cual), materiales (cuero / madera / ambos).
-- Menú con clic derecho: descargar base / optimizado.
+- Arriba, el **editor de muestras** (`MuestrasWorkspace.tsx`): pestañas (hasta 8 muestras abiertas), herramientas a la izquierda, lienzo al medio y panel a la derecha. Abajo, el **Historial** con búsqueda (igual que antes).
+- **Cargar**: arrastrar, Ctrl+V o «Elegir imagen». `inkImport.ts` lleva la imagen a **cobertura de tinta** (0 papel – 255 tinta): con fondo transparente manda la transparencia (el color no importa; el blanco opaco adentro cuenta como papel); sin transparencia, el fondo es el color del borde y la tinta lo que se aleja de él (Otsu), así anda igual con logos claros sobre fondo oscuro. El documento se lleva a 2000–4000 px de lado largo con un margen.
+- **Herramientas** (`inkOps.ts`, `inkDoc.ts`, `MuestraCanvas.tsx`): mover (V), selección rectangular (M), lazo (L), pincel (B), goma (E), mano (H / Espacio). Pincel y goma en **mm del sello** ([ y ]); Alt alterna. Con selección, el pincel pinta solo adentro y las flechas mueven 1 px (Shift: 10). Lo movido se suelta solo a los 0,9 s quieto. Engrosar/Afinar 0,05 mm (todo o lo seleccionado); al afinar no se tocan los trazos finos lejos de una parte gruesa (como la corrección de vectores, `MIN_BLACK_WIDTH_MM`). Invertir (logo en negativo, borra el fondo que toca el borde), Volver al original, Cambiar el logo, Descargar dibujo (PNG transparente), Limpiar/Simplificar con IA (desde el original; se deshace con Ctrl+Z). Deshacer/rehacer por parches (60 pasos).
+- **Chequeo de fresa** (`src/lib/fresa/raster/`): a cada una de las tres medidas, en un Web Worker, 350 ms después del último cambio. Rojo = grave, amarillo = se nota; lugares numerados en el lienzo y en la lista; clic → zoom. «Sin graves desde X cm» busca (de a 0,5 cm, hasta 15 cm) desde qué lado largo sale sin graves. Ver [chequeo de fresa § píxeles](../vectorizacion/chequeo-de-fresa.md#chequeo-por-píxeles-mockups-2026-12-18).
+- **Panel**: Nombre, WhatsApp, Material; Medidas «4 · 6 · 8» (lado largo) o «Ancho» a medida (ancho −1, ancho, +1 cm), con precio, resultado de fresa y casilla de envío; lista de lugares; botón Generar.
+- **Borradores** en IndexedDB (`alcohn-muestras`, `muestrasStore.ts`): cada muestra abierta vuelve al recargar, en la misma computadora.
+- Historial, clic derecho: **Abrir en el editor** (carga el optimizado, o el original si no hay), Descargar base, Descargar optimizado.
 
-## Flujo (✅)
+## Flujo al generar (✅ `generarMuestra.ts`)
 
 ```mermaid
 stateDiagram-v2
-  [*] --> procesando: crear solicitud (origen app)
-  procesando --> pendiente_aprobacion: base subida → validación → optimización (IA o local) → nombre sugerido (IA) → medición del trazo → cotización
+  [*] --> procesando: «Generar mockup» (crea la solicitud, origen app)
+  procesando --> completado: original + dibujo subidos → medición → cotización → mockups cuero/madera
   procesando --> error
-  pendiente_aprobacion --> pendiente_aprobacion: "Simplificar con IA" (opcional)
-  pendiente_aprobacion --> procesando: generar mockups
-  procesando --> completado: mockups cuero/madera subidos
-  completado --> [*]: WhatsApp "mockups_listos" con imágenes + medidas elegidas
+  completado --> [*]: queda en el historial (envío por WhatsApp apagado, Q-MOCK-004)
 ```
 
-1. INSERT `mockup_solicitudes` (`estado='procesando'`, `origen='app'`, `creado_por`).
-2. Sube el original al bucket `foto`.
-3. `validateLogoForMockup`: verifica fondo claro y logo oscuro (heurística por píxeles).
-4. Optimización: `POST /api/optimize-logo` (OpenAI Images edits, modelo por defecto `gpt-image-2` con fallbacks) o local (`optimizeLogoForMockup`) si falla/omite.
-5. Nombre sugerido por IA (`/api/suggest-mockup-name`, `gpt-4o-mini`).
-6. Medición del trazo (`logo_trazo_*`: ancho/alto en px, proporción) y **cotización** para medidas alternativas con la tabla de precios → `medidas_cotizacion_json`.
-7. `pendiente_aprobacion` ("Listo para revisar"). Opcional: "Simplificar con IA" (`/api/simplify-logo`).
-8. Generación de mockups en el navegador sobre texturas (`public/mockup-textures/cuero.jpg.jpeg`, `madera.jpg.jpeg`) con efectos de estampado.
-9. `completado` → `notifyMockupsReadyWhatsApp` → edge `webhook-bot` tipo `mockups_listos` con URLs y medidas seleccionadas.
+1. Si alguna medida tildada tiene graves, pide confirmar («Generar igual», [Q-MOCK-003](../../14-open-questions/comercial-web.md#q-mock-003)).
+2. INSERT `mockup_solicitudes` (`estado='procesando'`, `omitir_analisis=true`, `creado_por`).
+3. Sube el original (`original.<ext>`) y el **dibujo del editor** como `optimizado.png` (negro sobre blanco) al bucket `foto`. Nombre sugerido por IA si está vacío.
+4. Medición del trazo (`logo_trazo_*`) y `medidas_cotizacion_json` con las medidas tildadas. `validacion` guarda `editor: true`, `uso_ia` y `chequeo_fresa` (graves / se nota por medida; −1 si no estaba listo).
+5. Mockups en el navegador sobre texturas (cuero/madera), `completado`. ⚠️ Desde 2026-12-18 el editor **no** llama a `notifyMockupsReadyWhatsApp` (constante `ENVIAR_POR_WHATSAPP = false` en `generarMuestra.ts`): el WhatsApp solo se guarda ([Q-MOCK-004](../../14-open-questions/comercial-web.md#q-mock-004)).
+
+Antes (hasta 2026-12-18) había cuatro tarjetas con validación (`validateLogoForMockup`), limpieza con IA automática y un paso «pendiente de aprobación». Ese recorrido ya no se usa desde la app; la web sigue con el suyo.
 
 ## Relación con pedidos
 

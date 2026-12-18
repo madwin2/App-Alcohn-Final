@@ -2,6 +2,15 @@
 
 > **Límites reales de marca** (placa de prueba sellada en cuero y madera, 2026-10-31): qué se separa, qué se tapa y cuándo es grave → [limites-de-marca.md](limites-de-marca.md).
 
+## Chequeo por píxeles (Mockups, 2026-12-18)
+
+✅ `src/lib/fresa/raster/` ([ADR-032](../../13-decisions/ADR-032-editor-de-muestras-con-chequeo-de-fresa.md)). El mismo criterio que `analyzeBlackRegion`, sobre una imagen, para el editor de muestras de Mockups (ahí no hay SVG):
+
+- `checkImage.ts`: la tinta (cobertura ≥ 50 %) se lleva a una grilla de **0,02 mm por píxel** (o más gruesa para no pasar de 2400 px de lado). La escala sale del lado largo del dibujo = lado largo de la medida. Avisa «aproximado» si la imagen tiene más de 0,075 mm por píxel.
+- `analyzeRaster.ts`: apertura del blanco con un círculo de `gapOkMm` (transformada de distancia exacta, `grid.ts`); ojos por el círculo más grande que entra; zonas que no alcanza: esquina (área < 0,03 mm² o largo < 0,25 mm sin dos piezas), ángulo (una boca y se angosta), letras que se pegan (dos piezas: espacio más angosto y largo de la «lente» a menos del corte de grave) o rincón. Misma gravedad (`gapSeverity`, ojos, rincón con la fresa casi sin entrar) y mismos lugares (`groupZones`). Perfil: `FRESA_FINA` (con repaso).
+- Compensación de grilla: el máximo de una distancia medida en centros de píxel queda ~¼ px corto; se suma (`SUBPX`).
+- Pruebas: figuras y tres logos reales contra vectores (`analyzeRaster.test.ts`, `casosReales.raster.test.ts`). Diferencias que quedan: casos al límite (una unión finísima que la imagen no dibuja, un rincón justo en el corte de 0,05 mm de profundidad).
+
 ## Gravedad por cómo marca (2026-10-31, aprobado por el dueño)
 
 ✅ `config.ts` (`markLimits`, `MARK_CONTACT_MAX_RATIO`, `MARK_MIN_LETTER_HEIGHT_MM`, `EYE_MAX_COMPACTNESS`) y `analyze.ts` (`gapSeverity`, `pairContact`). Los perfiles general y principal (Clásico/3 mm) llevan **límites de marca** medidos sellando la [placa de prueba](limites-de-marca.md); Alimento no (no se sella en cuero ni madera: sigue con su referencia de profundidad, POL-085).

@@ -1671,6 +1671,29 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 94,
+    date: '2026-12-18',
+    title: 'Editor de muestras',
+    version: '2.11',
+    slides: [
+      {
+        heading: 'Mockups ahora es un editor',
+        body: 'Cargás el logo y lo retocás ahí mismo, como en Photoshop: pincel, goma, seleccionar y mover letras, engrosar o afinar. Podés tener varias muestras abiertas en pestañas y quedan guardadas si recargás.',
+        icon: PencilRuler,
+      },
+      {
+        heading: 'Ves si la fresa pasa, antes de mandarla',
+        body: 'Cada medida dice si sale bien, cuántos problemas graves tiene y cuántos se notan. En el logo se marcan en rojo y amarillo; tocás uno y te lleva ahí. También te dice desde qué medida sale sin problemas graves.',
+        icon: ScanSearch,
+      },
+      {
+        heading: 'Generar usa lo que editaste',
+        body: 'La muestra se arma con tu dibujo, con medidas y precios, y queda en el historial. Por ahora no se le manda sola al cliente por WhatsApp: mandásela vos. Si a una medida le quedan problemas graves, te avisa antes. En el historial, clic derecho → «Abrir en el editor» para retocar una muestra vieja.',
+        icon: Wand2,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

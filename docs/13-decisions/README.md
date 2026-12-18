@@ -45,4 +45,6 @@ Decisiones de producto/arquitectura **reconstruidas** a partir de los planes en 
 
 [ADR-031 · Andreani en automático](ADR-031-andreani-automatico.md): el worker trae etiquetas y actualiza seguimientos solo a las 8, 14 y 18 h (AR), con un reintento a los 20 min si el túnel está caído.
 
+[ADR-032 · Editor de muestras con chequeo de fresa](ADR-032-editor-de-muestras-con-chequeo-de-fresa.md): Mockups pasa a ser un editor («Photoshop chico») con el chequeo de fresa por píxeles a cada medida, para que la muestra que aprueba el cliente ya se pueda mecanizar.
+
 1. Contexto (qué problema), 2. Decisión, 3. Alternativas descartadas, 4. Consecuencias (qué módulos cambian), 5. Fuente (issue, plan, conversación), 6. Fecha. Actualizar módulos, reglas y estados afectados.

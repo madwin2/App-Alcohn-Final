@@ -26,6 +26,8 @@ Al responder: agregar `- Respuesta: …`, cambiar el estado y actualizar los mó
 | [Q-WEB-002](comercial-web.md#q-web-002) | Qué hace la web con `pago_fallido`/`abandonado` | Revisar el repo de la web |
 | [Q-WEB-005](comercial-web.md#q-web-005) | Pedidos "Internacional" | Revisar el código nuevo cuando llegue |
 | [Q-MOCK-001](comercial-web.md#q-mock-001) | Mockups web en `procesando` (análisis de datos hecho) | Revisar el repo de la web |
+| [Q-MOCK-003](comercial-web.md#q-mock-003) | Editor de muestras: ¿se manda una medida con graves de fresa? (hoy pide confirmar) | Decisión del dueño |
+| [Q-MOCK-004](comercial-web.md#q-mock-004) | Editor de muestras: ¿cómo se manda la muestra por WhatsApp con la API de Meta? (hoy no se manda) | Decisión del dueño |
 | [Q-WA-003](whatsapp-bot.md#q-wa-003) | Pico de junio–julio y 30–50 % de webhooks "fallidos" | Análisis técnico (backlog B-10) |
 | [Q-PROG-007](programas.md#q-prog-007) | Vista "lista" de Programas | Decisión de producto (backlog B-25) |
 | [Q-ARQ-005](arquitectura.md#q-arq-005) | Archivos con datos de clientes en la carpeta | Decisión del dueño (backlog B-05) |
