@@ -70,6 +70,10 @@ const HALF = 0.5;
  * cuarto de píxel por debajo del real (el punto más lejano cae entre centros).
  */
 const SUBPX = 0.25;
+/** Partes más chicas que esto (mm²) son pedacitos, no partes del diseño. */
+export const FRAGMENTO_AREA_MM2 = 0.03;
+/** Partes que en ningún lado llegan a este grosor (mm) son pedacitos de una línea finita. */
+export const FRAGMENTO_GROSOR_MM = 0.1;
 
 function gapSeverity(ml: MarkLimits, gapMm: number, contactMm: number, pieceHeight: number): ZoneSeverity | null {
   if (gapMm >= ml.gapOkMm) return null;
@@ -144,6 +148,23 @@ export function analyzeRaster(input: RasterCheckInput): RasterCheckResult {
   }
   const whitePixels = pixelsByLabel(whiteLab);
   const heightMm = (label: number) => (inkLab.stats[label].maxY - inkLab.stats[label].minY + 1) * s;
+
+  // Pedacitos: partes de menos de FRAGMENTO_AREA_MM2 o que en ningún lado llegan a
+  // FRAGMENTO_GROSOR_MM de grosor (una línea finita que se desvanece y queda en
+  // pedazos). No son «partes» del diseño: la fresa no las deja en relieve, así que
+  // no se avisa que se pegan a nada (2026-12-18).
+  const dWhite = distanceTransform(W, H, (i) => ink[i] === 0);
+  const maxHalf = new Float32Array(inkLab.count + 1);
+  for (let i = 0; i < W * H; i++) {
+    const l = inkLab.labels[i];
+    if (l && dWhite[i] > maxHalf[l]) maxHalf[l] = dWhite[i];
+  }
+  const fragmento = new Uint8Array(inkLab.count + 1);
+  for (let l = 1; l <= inkLab.count; l++) {
+    const areaMm2 = inkLab.stats[l].area * s * s;
+    const grosorMm = Math.max(0, 2 * maxHalf[l] - 1) * s;
+    fragmento[l] = areaMm2 < FRAGMENTO_AREA_MM2 || grosorMm < FRAGMENTO_GROSOR_MM ? 1 : 0;
+  }
 
   const minAreaPx = options.minZoneAreaMm2 / (s * s);
   const zones: FresaZone[] = [];
@@ -225,13 +246,13 @@ export function analyzeRaster(input: RasterCheckInput): RasterCheckResult {
     }
   };
 
-  /** Piezas negras distintas que toca la zona (hasta 2, como en vectores). */
+  /** Piezas negras distintas que toca la zona (hasta 2, como en vectores), sin contar pedacitos. */
   const touchingPieces = (pix: Int32Array): number[] => {
     const out: number[] = [];
     for (const i of pix) {
       neighborsOf(i, (j) => {
         const l = inkLab.labels[j];
-        if (l && out.length < 2 && !out.includes(l)) out.push(l);
+        if (l && !fragmento[l] && out.length < 2 && !out.includes(l)) out.push(l);
       });
       if (out.length >= 2) break;
     }

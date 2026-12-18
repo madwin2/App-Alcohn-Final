@@ -9,7 +9,8 @@
 - `checkImage.ts`: la tinta (cobertura ≥ 50 %) se lleva a una grilla de **0,02 mm por píxel** (o más gruesa para no pasar de 2400 px de lado). La escala sale del lado largo del dibujo = lado largo de la medida. Avisa «aproximado» si la imagen tiene más de 0,075 mm por píxel.
 - `analyzeRaster.ts`: apertura del blanco con un círculo de `gapOkMm` (transformada de distancia exacta, `grid.ts`); ojos por el círculo más grande que entra; zonas que no alcanza: esquina (área < 0,03 mm² o largo < 0,25 mm sin dos piezas), ángulo (una boca y se angosta), letras que se pegan (dos piezas: espacio más angosto y largo de la «lente» a menos del corte de grave) o rincón. Misma gravedad (`gapSeverity`, ojos, rincón con la fresa casi sin entrar) y mismos lugares (`groupZones`). Perfil: `FRESA_FINA` (con repaso).
 - `rellenoPct` (alta / media / total, en % de la tinta) y `unreached` (blanco al que la fresa no llega, incluidos rincones chicos que no se avisan); `machinedCoverage` arma el dibujo para las muestras rellenando solo los lugares graves (`overlay === 2`); lo que «se nota» queda como está.
-- **Tinta con histéresis** (`inkFromCoverage`, 2026-12-18): cobertura ≥ 50 % es tinta y además el gris ≥ 31 % pegado a ella. Una línea fina borrosa (≈ 50 % de gris) si no quedaba cortada en pedacitos con espacios de 0,05–0,1 mm, que salían como «letras que se pegan» graves (caso Arte en Cuero: pintar la raya hacía desaparecer el rojo). El borde de lo negro corre a lo sumo medio píxel.
+- **Tinta con histéresis** (`inkFromCoverage`, 2026-12-18): cobertura ≥ 50 % es tinta y además el gris ≥ 31 % pegado a ella. Una línea fina borrosa (≈ 50 % de gris) si no quedaba cortada en pedacitos con espacios de 0,05–0,1 mm, que salían como «partes que se pegan» graves (caso Arte en Cuero: pintar la raya hacía desaparecer el rojo). El borde de lo negro corre a lo sumo medio píxel.
+- **Pedacitos** (`fragmento`, 2026-12-18): partes negras de menos de 0,03 mm² o que en ningún lado llegan a 0,1 mm de grosor (una línea finita que se desvanece y queda en pedazos) no cuentan como pieza para «partes que se pegan». Solo en píxeles.
 - **Rendija cerrada** (hueco que no es ojo, alargado): se juzga por su ancho como un espacio entre letras (< `gapGraveMm` grave, si no «se nota»). En vectores sigue siendo grave siempre; diferencia buscada para que la misma forma abierta o cerrada no cambie de rojo a naranja.
 - Compensación de grilla: el máximo de una distancia medida en centros de píxel queda ~¼ px corto; se suma (`SUBPX`).
 - Pruebas: figuras y tres logos reales contra vectores (`analyzeRaster.test.ts`, `casosReales.raster.test.ts`). Diferencias que quedan: casos al límite (una unión finísima que la imagen no dibuja, un rincón justo en el corte de 0,05 mm de profundidad).
@@ -29,7 +30,7 @@
 - **Espacio entre piezas** (`paso_angosto`): se mide el **espacio más angosto** entre las dos piezas (`pairContact`, búsqueda binaria con offsets) y el **largo del tramo** donde quedan a menos del corte de grave. Por debajo de 0,35 mm es grave, salvo que el tramo pegado sea ≤ 50 % de la altura de la pieza más baja y esa pieza mida ≥ 1 mm: ahí se tocan en un punto y se lee igual («se nota»). Los puentes chicos entre dos piezas (el pie de la R contra la a) ya no se descartan como esquina.
 - **Ojos** (`hueco_cerrado` compacto: área ≤ 4 × ancho²): se juzgan por el círculo más grande que entra (`interiorPoint`). Un hueco no compacto (anillo, letra calada) sigue con la regla de antes: grave si entero no llega a la mínima.
 - **Profundidad mínima** de la fina: la de un espacio de 0,45 mm (≈ 0,22 mm, antes 0,3); de la principal: la de 0,8 mm (≈ 0,37). La corrección abre espacios hasta 0,45 mm y agranda ojos hasta 0,70 mm.
-- **Letra demasiado chica** (`groupTitle`): un lugar grave con 3 o más zonas en piezas de menos de 1 mm de alto se titula así, en vez de listar cada par y cada ojo.
+- **Demasiado chico para esta medida** (`groupTitle`): un lugar grave con 3 o más zonas en piezas de menos de 1 mm de alto se titula así, en vez de listar cada par y cada ojo.
 - **Comparación de pasadas**: lo que la 0,2 deja «se nota» no da «Revisar diseño»; solo lo grave.
 - `FRESA_ANALYSIS_VERSION` sigue en 6: la selección del repaso no cambió, y el gadget y los programas guardados usan ese número para saber si `fine.pieces` sigue vigente.
 - Verificado con la placa: el chequeo marca lo mismo que se vio en las impresiones (A5 grave, A6 se nota, A7 OK; ojos C5–C6 se nota; rayado G2 OK; «Rabeg8» se nota; «Rabe» de 1,0 y 1,3 grave). Mismo tiempo de análisis que antes.
@@ -102,7 +103,7 @@ La medida importa: el chequeo se hace **a la medida de fabricación** (la que us
 
 | Tipo | Qué es | Gravedad |
 |---|---|---|
-| **Letras que se pegan** (`paso_angosto`) | Un **puente** poco hondo que une **dos piezas negras distintas**: el tramo exacto donde el canal se corta. Si el canal es poco hondo en otros lados pero no se corta, no se avisa | **Alta**; con límites de marca, según el espacio más angosto y el largo pegado (ver arriba) |
+| **Partes que se pegan** (`paso_angosto`) | Un **puente** poco hondo que une **dos piezas negras distintas**: el tramo exacto donde el canal se corta. Si el canal es poco hondo en otros lados pero no se corta, no se avisa | **Alta**; con límites de marca, según el espacio más angosto y el largo pegado (ver arriba) |
 | **Hueco que se tapa** (`hueco_cerrado`) | Un ojo de letra donde la fresa no llega a la mínima en casi ningún lado (≥ 85 % del ojo). Con límites de marca, los ojos compactos se juzgan por su ancho | **Alta**; con límites de marca, alta o media según el ancho |
 | **Rincón o ranura angosta** (`rincon`) | Ranura o rincón dentro de una misma pieza | **Baja** ("marca menos hondo · OK"). **Media** ("se pierde el detalle") solo si la fresa casi no entra (< 0,05 mm) en ≥ 0,15 mm² |
 | **Ángulo** (`angulo`) | Punta que se afina hacia adentro (V entre dos trazos) | **Baja** (igual que rincón) |
@@ -124,7 +125,7 @@ Objetivo: **adaptar el diseño para que la fresa pase**, como lo haría Fede, el
 **Operaciones, en este orden:**
 
 1. **Ángulos** (`angulo`, gravedad baja): punta que se afina hacia adentro. Se aceptan así: la fresa no baja a la profundidad mínima pero igual pasa a ~0,1 mm y queda marcado (confirmado por el equipo, [Q-VEC-010](../../14-open-questions/vectorizacion.md#q-vec-010)). No se tocan.
-2. **Letras que se pegan** (`paso_angosto` entre letras distintas): se **mueven letras enteras**, sin cambiar su forma.
+2. **Partes que se pegan** (`paso_angosto` entre letras distintas): se **mueven letras enteras**, sin cambiar su forma.
    - Si en un renglón ≥ 40 % de los pares de letras están justos, se **abre el espaciado de todo el renglón por igual** (hasta 0,5 mm entre letras): queda parejo, no "CE RRO".
    - Si son pares sueltos, se separa solo ese par.
    - **Bloques de texto** (✅ 2026-10-15): si el renglón forma bloque con otros (mismo ancho y ambos bordes alineados, como un nombre y su tagline; o, al abrir todo el renglón, misma alineación y ancho a menos de 5 %), esos renglones **se ensanchan en la misma proporción** para que el bloque siga parejo. Separar un par suelto solo arrastra a renglones justificados. Si con el bloque no se puede, se prueba el renglón solo.

@@ -159,4 +159,21 @@ describe('chequeo de fresa por píxeles', () => {
     const clean = both(bars(0.6)).ras;
     expect(clean.overlay.every((v) => v === 0)).toBe(true);
   });
+
+  it('una línea finita cortada en pedacitos no da «partes que se pegan»; dos partes de verdad sí', () => {
+    const w = 400;
+    const h = 120;
+    const ink = new Uint8Array(w * h);
+    // Línea de 2 px (0,04 mm) cortada cada 12 px con espacios de 3 px (0,06 mm).
+    for (let x = 20; x < 380; x++) if ((x - 20) % 15 < 12) for (let y = 30; y < 32; y++) ink[y * w + x] = 1;
+    // Dos barras gruesas (0,6 mm) separadas por 5 px (0,10 mm).
+    for (let y = 70; y < 100; y++) {
+      for (let x = 20; x < 190; x++) ink[y * w + x] = 1;
+      for (let x = 195; x < 380; x++) ink[y * w + x] = 1;
+    }
+    const r = analyzeRaster({ ink, width: w, height: h, mmPerPx: 0.02 });
+    const pasos = r.zones.filter((z) => z.kind === 'paso_angosto' && z.severity !== 'baja');
+    expect(pasos.length).toBe(1);
+    expect(pasos[0].center.y).toBeGreaterThan(70 * 0.02);
+  });
 });

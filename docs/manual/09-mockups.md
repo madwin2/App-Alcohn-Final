@@ -64,9 +64,9 @@ Cada vez que tocás **Guardar muestra**, se guarda una **versión nueva** con to
 
 ## Cómo corregir lo más común
 
-- **Letras que se pegan**: seleccioná una letra con el lazo y movela un poco con las flechas, o probá **Afinar**.
+- **Partes que se pegan** (dos partes del dibujo, letras o no, casi tocándose): seleccioná una con el lazo y movela un poco con las flechas, o probá **Afinar**. Los pedacitos de una línea finita que se desvanece no cuentan como partes.
 - **Hueco que se tapa** (el ojo de una e, a, o): con la goma chica agrandá el ojo, o **Afinar** esa letra seleccionada.
-- **Letra demasiado chica**: a esa medida no se lee. Agrandá esa parte (o el texto chico) o vendé una medida más grande: mirá **Sin graves desde X cm**.
+- **Demasiado chico para esta medida**: a esa medida no se lee. Agrandá esa parte (o el texto chico) o vendé una medida más grande: mirá **Sin graves desde X cm**.
 
 ## Muestras de la tienda web
 

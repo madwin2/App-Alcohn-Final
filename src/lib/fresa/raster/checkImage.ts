@@ -100,7 +100,7 @@ export const LINE_THRESHOLD = 80;
  * Tinta = cobertura ≥ 50 % y además el gris de ≥ 31 % pegado a eso (umbral con
  * histéresis). Una línea fina y borrosa del original (≈ 50 % de gris) si no queda
  * cortada en pedacitos con espacios de 0,05–0,1 mm entre ellos, que el chequeo
- * marca como «letras que se pegan» aunque en el dibujo se vea una sola línea
+ * marca como «partes que se pegan» aunque en el dibujo se vea una sola línea
  * (Arte en Cuero, 2026-12-18); y una cola que se desvanece queda pegada a su
  * dibujo en vez de en puntitos sueltos. Un espacio blanco de verdad entre dos
  * negros tiene el centro casi blanco: no se cierra. El borde de lo negro corre

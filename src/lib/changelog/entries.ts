@@ -1776,6 +1776,19 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 99,
+    date: '2026-12-18',
+    title: 'Chequeo de fresa: «partes que se pegan»',
+    version: '2.16',
+    slides: [
+      {
+        heading: 'Partes, no solo letras',
+        body: 'El aviso ahora dice «Partes que se pegan»: pueden ser letras o cualquier parte del dibujo. Y los pedacitos de una línea finita que se desvanece ya no se marcan como partes que se pegan.',
+        icon: ScanSearch,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

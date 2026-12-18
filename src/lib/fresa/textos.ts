@@ -11,7 +11,7 @@ export function mm(v: number, decimals = 2): string {
 
 export const KIND_LABEL: Record<ZoneKind, string> = {
   hueco_cerrado: 'Hueco que se tapa',
-  paso_angosto: 'Letras que se pegan',
+  paso_angosto: 'Partes que se pegan',
   rincon: 'Rincón o ranura angosta',
   angulo: 'Ángulo',
 };
@@ -66,7 +66,7 @@ export const SIZE_SOURCE_LABEL: Record<FresaSizeSource, string> = {
 
 export function groupTitle(g: FresaGroup): string {
   // Varios problemas graves en piezas muy bajas: la causa es el tamaño.
-  if (g.severity === 'alta' && g.smallLetterZones >= 3) return 'Letra demasiado chica';
+  if (g.severity === 'alta' && g.smallLetterZones >= 3) return 'Demasiado chico para esta medida';
   if (g.kinds.length === 1) return KIND_LABEL[g.kinds[0]];
   if (g.kinds.includes('hueco_cerrado')) return KIND_LABEL.hueco_cerrado;
   if (g.kinds.includes('paso_angosto')) return KIND_LABEL.paso_angosto;
@@ -78,7 +78,7 @@ export function groupDetail(g: FresaGroup, profile: FresaProfile): string {
   const ml = profile.markLimits;
   if (ml && g.markWidthMm != null) {
     if (g.severity === 'alta' && g.smallLetterZones >= 3) {
-      return `A este tamaño no se lee: letras pegadas y ojos tapados (más angosto ≈${mm(g.markWidthMm)} mm)`;
+      return `A este tamaño no se lee: partes pegadas y huecos tapados (más angosto ≈${mm(g.markWidthMm)} mm)`;
     }
     const title = groupTitle(g);
     return title === KIND_LABEL.hueco_cerrado
