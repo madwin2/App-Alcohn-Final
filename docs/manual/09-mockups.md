@@ -14,13 +14,13 @@ La idea: que lo que aprueba el cliente **ya se pueda mecanizar**, así después 
 
 ## Hacer una muestra
 
-1. **Cargá el logo**: arrastralo, pegalo con **Ctrl+V** o tocá **Elegir imagen**. Sirve un PNG exportado de Photoshop con fondo transparente (el color no importa) o cualquier imagen con fondo liso. Si el logo es claro sobre fondo oscuro, la app lo da vuelta sola; si no, **⋯ → Invertir**.
+1. **Cargá el logo**: arrastralo, pegalo con **Ctrl+V** o tocá **Elegir imagen**. Sirve un PNG exportado de Photoshop con fondo transparente (el color no importa) o cualquier imagen con fondo liso. Si el logo es claro sobre fondo oscuro, la app lo da vuelta sola; si no, **⋯ → Invertir**. Si es una foto o tiene varios colores, usá **Colores** (abajo). Para un sello solo de texto, tocá **Empezar en blanco**.
 2. Completá **Nombre** (si lo dejás vacío, la IA sugiere uno), **WhatsApp**, los **Materiales** (cuero, madera, cuerina, cartón, cerámica, lacre, jabón, pan, fruta, hielo, chocolate; se pueden elegir varios) y, si querés, **En productos** (billetera, cinturón, tabla de picada, taza, caja kraft y más: el logo aparece en el producto a la medida real). El WhatsApp queda guardado con la muestra, pero **por ahora no se le manda nada al cliente**: mandale las imágenes vos desde el WhatsApp de la empresa.
 3. Elegí las **medidas**: **4 · 6 · 8** (lado largo de 4, 6 y 8 cm) o **Ancho** con un número (cotiza ese ancho, 1 cm menos y 1 cm más). Tildá las que van en el mensaje.
 4. Mirá el **chequeo de fresa**: cada medida dice **sale bien** o **se rellena X %**: qué parte del dibujo la fresa no saca (cuanto más grande la medida, más chico el %). Tocá una medida para ver en el logo lo que no sale, **pintado**: **rojo** = grave (cambia lo que se lee, por ejemplo una e que se ve como c), **naranja** = se nota pero se lee. En la lista de abajo están los lugares; tocá uno y el logo se acerca ahí. Abajo dice **Sin graves desde X cm**: desde esa medida el logo sale sin problemas graves tal como está.
 5. **Corregí** lo que haga falta (ver herramientas). El chequeo se actualiza solo a medida que editás.
-6. Marcá en la lista la medida con la que querés las imágenes (la que está resaltada) y tocá **Generar muestra a …**. Si quedan cosas pintadas, **igual se genera**: en las imágenes lo que la fresa no saca aparece **rellenado**, como va a quedar el sello de verdad.
-7. Aparecen las imágenes de cada material y producto (clic para abrirlas; «no entra» = a esa medida el logo no entra en ese producto) y la muestra queda en el Historial. **Nueva muestra** abre otra pestaña.
+6. Tocá **Ver muestra** (arriba a la derecha): las imágenes de cada material y producto se ven **en grande** en el centro, a la medida marcada en la lista, y abajo una tira con todas. Se arman solas en unos segundos y se **actualizan solas** si cambiás la medida, los materiales o el dibujo. En los productos, mientras se arma la de verdad, ves al instante la foto del producto con el logo a la medida. **Detalle** muestra la marca de cerca; «a esta medida no entra» = el logo no entra en ese producto. Si quedan cosas pintadas, en las imágenes aparecen **rellenadas**, como va a quedar el sello de verdad.
+7. Tocá **Guardar muestra a …**: usa las imágenes que ya están armadas, así que tarda poco. Queda en el Historial. **Editar** vuelve al dibujo y **Nueva** abre otra pestaña.
 
 ## Herramientas
 
@@ -30,6 +30,11 @@ La idea: que lo que aprueba el cliente **ya se pueda mecanizar**, así después 
 | **Rectángulo** / **Lazo** | M / L | Seleccionar una parte (una letra, una línea de texto) para moverla, borrarla (**Supr**) o engrosarla/afinarla. Adentro de la selección también se arrastra. Flechas: mover de a un poquito (Shift: más). **Esc** deselecciona. |
 | **Pincel** / **Goma** | B / E | Pintar o borrar. El tamaño está en **mm del sello** (el número debajo; **[** y **]** lo cambian). Con **Alt** apretado, el pincel borra y la goma pinta. Con una selección, solo pinta adentro. |
 | **Mano** | H o Espacio | Mover la vista. La **rueda** hace zoom; **0** muestra todo. |
+| **Texto** | T | Tocá el lienzo y escribí. Elegís la fuente (unas cuantas de Google; **Más fuentes…** usa las de la computadora en Chrome; **Subir** carga un .ttf/.otf), negrita, itálica, **Alto** de las mayúsculas en mm del sello, espacio entre letras, y si va **Recto** (con giro) o en **Arco ⌒** (arriba, como en los sellos redondos) / **Arco ⌣** (abajo, se lee derecho) con su **Radio**. Arrastralo para moverlo. **Enter** o **Aplicar** lo pasa al dibujo; **Esc** lo descarta. Shift+Enter: otra línea. |
+| **Forma** | U | Arrastrá para hacer un **rectángulo** (con esquinas redondeadas), un **círculo** o una **línea**, con contorno (grosor en mm) o relleno. Shift: cuadrado o círculo perfecto. |
+| **Pluma** | P | Clic: un punto. Clic y arrastrar: punto con curva. Clic en el primer punto (amarillo): cierra la forma. **Retroceso** borra el último punto. Se aplica como trazo (grosor en mm) o relleno. |
+| | | Texto, forma y pluma se ven en **azul** hasta que se aplican; con **Borra** en vez de **Pinta**, borran (en rojo). |
+| **Colores** | | Muestra el logo original **en colores** con sus colores separados (los más usados primero). Elegís cuáles quedan en **negro** (en el sello) y cuáles en **blanco** (se borran); el dibujo cambia al momento. **Colores / Resultado** alterna entre ver el original y el resultado. **Cancelar** lo deja como estaba. |
 | **Engrosar / Afinar** | | Engrosa o afina 0,05 mm todo el logo (o lo seleccionado). **Afinar** abre espacios y ojos sin tocar los trazos finos. |
 | **Ojo** | F | Mostrar u ocultar el chequeo. |
 | **Original de fondo** | | Ver el logo que mandó el cliente, transparente, debajo. |

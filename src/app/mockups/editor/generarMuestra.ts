@@ -26,7 +26,7 @@ import {
   sanitizeDesignName,
   type MedidaAlternativaCm,
 } from '@/lib/utils/mockupPipeline';
-import { labelMuestra } from './catalogoMuestras';
+import type { ImagenMuestra } from './muestrasVivas';
 import { cotizarSelloRectangularCm } from '@/lib/precios/cotizacionMedida';
 import type { PreciosResolverInput } from '@/lib/precios/resolverPrecioSello';
 import type { MuestraGenerada, MuestraMeta, MuestraResultado } from './muestrasStore';
@@ -78,10 +78,9 @@ export interface GenerarMuestraInput {
   originalName: string;
   /** Dibujo final (negro sobre blanco). */
   dibujo: Blob;
-  /** Dibujo «como sale» a `medidaMuestra` (negro sobre blanco, recortado). */
-  comoSale: Blob;
-  /** Medida a la que se arman las imágenes. */
-  medidaMuestra: MedidaAlternativaCm;
+  /** Imágenes ya armadas (vista «Muestra»), a la medida `medidaLabel`. */
+  imagenes: ImagenMuestra[];
+  medidaLabel: string;
   medidas: MedidaAlternativaCm[];
   precios: PreciosResolverInput | null;
   /** Chequeo de fresa de cada medida, para guardar con la solicitud. */
@@ -110,59 +109,23 @@ function materialColumna(materiales: string[]): 'cuero' | 'madera' | 'ambos' {
   return c && !m ? 'cuero' : m && !c ? 'madera' : 'ambos';
 }
 
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(r.error ?? new Error('No se pudo leer la imagen'));
-    r.readAsDataURL(blob);
-  });
-}
-
 async function subirDataUrl(dataUrl: string, path: string): Promise<string> {
   const blob = await (await fetch(dataUrl)).blob();
   const file = new File([blob], path.split('/').pop() || 'muestra.jpg', { type: blob.type || 'image/jpeg' });
   return uploadFile('foto', file, path);
 }
 
-/** Llama al generador de muestras de la web por el puente de la app. */
-async function llamarWeb(endpoint: 'generate' | 'product', body: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  const res = await fetch('/api/mockup-web', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ endpoint, body }),
-  });
-  let j: Record<string, unknown> = {};
-  try {
-    j = (await res.json()) as Record<string, unknown>;
-  } catch {
-    // respuesta sin JSON
-  }
-  if (!res.ok || j.success !== true) {
-    const err = j.error as { message?: string } | undefined;
-    throw new Error(err?.message || `El generador respondió ${res.status}`);
-  }
-  return j;
-}
-
-async function enParalelo<T>(items: T[], n: number, fn: (item: T, i: number) => Promise<void>) {
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      await fn(items[i], i);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
-}
-
 /**
  * PNG negro sobre blanco de una cobertura, recortado a la tinta con un margen
  * y achicado a `maxSide` (el generador de la web no necesita más).
  */
-export async function coverageToPngBlob(cov: Uint8Array, width: number, height: number, maxSide = 2000): Promise<Blob> {
+export async function coverageToPngBlob(
+  cov: Uint8Array,
+  width: number,
+  height: number,
+  maxSide = 2000,
+  opts: { transparente?: boolean; sinMargen?: boolean } = {},
+): Promise<Blob> {
   let minX = width, minY = height, maxX = -1, maxY = -1;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -174,7 +137,7 @@ export async function coverageToPngBlob(cov: Uint8Array, width: number, height: 
     }
   }
   if (maxX < 0) throw new Error('El dibujo está vacío');
-  const margin = Math.round(Math.max(maxX - minX, maxY - minY) * 0.04) + 2;
+  const margin = opts.sinMargen ? 0 : Math.round(Math.max(maxX - minX, maxY - minY) * 0.04) + 2;
   const x0 = Math.max(0, minX - margin);
   const y0 = Math.max(0, minY - margin);
   const cw = Math.min(width, maxX + 1 + margin) - x0;
@@ -187,12 +150,13 @@ export async function coverageToPngBlob(cov: Uint8Array, width: number, height: 
   const img = sctx.createImageData(cw, ch);
   for (let y = 0; y < ch; y++) {
     for (let x = 0; x < cw; x++) {
-      const v = 255 - cov[(y + y0) * width + (x + x0)];
+      const c = cov[(y + y0) * width + (x + x0)];
       const p = (y * cw + x) * 4;
+      const v = opts.transparente ? 0 : 255 - c;
       img.data[p] = v;
       img.data[p + 1] = v;
       img.data[p + 2] = v;
-      img.data[p + 3] = 255;
+      img.data[p + 3] = opts.transparente ? c : 255;
     }
   }
   sctx.putImageData(img, 0, 0);
@@ -216,15 +180,15 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
   row: MockupSolicitudRow;
   resultado: MuestraResultado;
   nombre: string;
-  /** Imágenes que no se pudieron armar (las demás sí). */
-  fallidas: string[];
 }> {
   const { meta, onPaso } = input;
+  if (!input.imagenes.length) throw new Error('No hay imágenes para guardar');
   const id = crypto.randomUUID();
   let nombre = meta.nombre.trim();
   const wa = meta.whatsapp.trim().slice(0, 40) || null;
+  const dir = `mockups/solicitudes/${id}`;
 
-  onPaso?.('Creando la solicitud…');
+  onPaso?.('Guardando…');
   const { data: authData } = await supabase.auth.getUser();
   const { data: inserted, error: insErr } = await insertMockupSolicitud({
     id,
@@ -239,22 +203,29 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
   if (insErr || !inserted) throw new Error(insErr?.message || 'No se pudo crear la solicitud.');
 
   try {
-    onPaso?.('Subiendo archivos…');
+    // Todo a la vez: archivos, imágenes, nombre sugerido y medición.
     const ext = extensionDe(input.originalName, 'png');
-    const basePath = `mockups/solicitudes/${id}/original.${ext}`;
-    const baseFile = new File([input.original], `original.${ext}`, { type: input.original.type || 'image/png' });
-    const baseUrl = await uploadFile('foto', baseFile, basePath);
-
-    if (!nombre) {
-      const sugerido = await sugerirNombre(input.originalName);
-      if (sugerido) nombre = sugerido;
-    }
+    const basePath = `${dir}/original.${ext}`;
+    const optimizedPath = `${dir}/optimizado.png`;
+    const optimizedFile = new File([input.dibujo], 'optimizado.png', { type: 'image/png' });
+    const [baseUrl, optimizedUrl, sugerido, m, muestras] = await Promise.all([
+      uploadFile('foto', new File([input.original], `original.${ext}`, { type: input.original.type || 'image/png' }), basePath),
+      uploadFile('foto', optimizedFile, optimizedPath),
+      nombre ? Promise.resolve(null) : sugerirNombre(input.originalName),
+      measureLogoInkBoundsFromFile(optimizedFile),
+      Promise.all(
+        input.imagenes.map(async (im): Promise<MuestraGenerada> => {
+          const base = `${dir}/${im.tipo}_${im.id}`;
+          const [url, zoomUrl] = await Promise.all([
+            subirDataUrl(im.url, `${base}.jpg`),
+            im.zoomUrl ? subirDataUrl(im.zoomUrl, `${base}_detalle.jpg`) : Promise.resolve(null),
+          ]);
+          return { tipo: im.tipo, id: im.id, label: im.label, url, zoomUrl, noEntra: im.noEntra || undefined };
+        }),
+      ),
+    ]);
+    if (sugerido) nombre = sugerido;
     const slug = sanitizeDesignName(nombre || `muestra-${id.slice(0, 8)}`);
-
-    const optimizedPath = `mockups/solicitudes/${id}/optimizado.png`;
-    const optimizedFile = new File([input.dibujo], `${slug}_optimizado.png`, { type: 'image/png' });
-    const optimizedUrl = await uploadFile('foto', optimizedFile, optimizedPath);
-    const m = await measureLogoInkBoundsFromFile(optimizedFile);
 
     const medidasJson: MedidaCotizacionWebhookItem[] = input.medidas
       .map((alt, i) => ({ alt, i }))
@@ -269,9 +240,10 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
           precio_transferencia_texto: precio != null ? formatArs(precio) : null,
         };
       });
+    const cuero = muestras.find((x) => x.tipo === 'material' && x.id === 'cuero') ?? null;
+    const madera = muestras.find((x) => x.tipo === 'material' && x.id === 'madera') ?? null;
 
-    let validacion: Record<string, unknown> = {};
-    const { error: upErr } = await updateMockupSolicitud(id, {
+    const { data: row, error } = await updateMockupSolicitud(id, {
       nombre_muestra: nombre || null,
       nombre_slug: slug,
       archivo_base_url: baseUrl,
@@ -280,7 +252,7 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
       imagen_optimizada_path: optimizedPath,
       intentos_optimizacion: 1,
       preparado_con_simplificar_ia: meta.usoIa === 'simplificar',
-      validacion: (validacion = {
+      validacion: {
         approved: true,
         details: 'Muestra armada en el editor de Mockups.',
         hasTransparentBackground: false,
@@ -290,69 +262,23 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
         uso_ia: meta.usoIa,
         chequeo_fresa: input.fresa.map((f) => ({ medida: f.label, graves: f.graves, se_nota: f.seNota, relleno_pct: f.rellenoPct })),
         muestra_como_sale: true,
-      }),
+        muestras,
+        muestras_medida: input.medidaLabel,
+      },
       logo_trazo_ancho_px: m.widthPx,
       logo_trazo_alto_px: m.heightPx,
       logo_trazo_ratio_w_h: m.ratioWOverH,
       logo_trazo_ratio_label: m.ratioLabel,
       logo_trazo_bbox_fallback: m.usedFallbackFullImage,
       medidas_cotizacion_json: medidasJson,
-      mensaje_error: null,
-    });
-    if (upErr) throw upErr;
-
-    // Imágenes: cada material y producto, de a tres a la vez.
-    const logo = await blobToDataUrl(input.comoSale);
-    const m0 = input.medidaMuestra;
-    const sizeTxt = `${Math.round(m0.anchoCm * 10)}x${Math.round(m0.altoCm * 10)}mm`;
-    const pedidos: Array<{ tipo: MuestraGenerada['tipo']; id: string }> = [
-      ...meta.materiales.map((mid) => ({ tipo: 'material' as const, id: mid })),
-      ...meta.productos.map((pid) => ({ tipo: 'producto' as const, id: pid })),
-    ];
-    const muestras: Array<MuestraGenerada | null> = new Array(pedidos.length).fill(null);
-    const fallidas: string[] = [];
-    let hechas = 0;
-    onPaso?.(`Armando las imágenes (0 de ${pedidos.length})…`);
-    await enParalelo(pedidos, 3, async (ped, k) => {
-      try {
-        const res =
-          ped.tipo === 'material'
-            ? await llamarWeb('generate', { logo, size: sizeTxt, material: ped.id })
-            : await llamarWeb('product', { logo, objeto: ped.id, ladoMayorMm: ladoLargoMm(m0) });
-        const principal = (res.mockupUrl ?? res.imageUrl) as string | undefined;
-        if (!principal) throw new Error('El generador no devolvió imagen');
-        const base = `mockups/solicitudes/${id}/${ped.tipo}_${ped.id}`;
-        const url = await subirDataUrl(principal, `${base}.jpg`);
-        const zoom = typeof res.zoomUrl === 'string' ? await subirDataUrl(res.zoomUrl, `${base}_detalle.jpg`) : null;
-        muestras[k] = {
-          tipo: ped.tipo,
-          id: ped.id,
-          label: labelMuestra(ped.id),
-          url,
-          zoomUrl: zoom,
-          noEntra: res.fits === false ? true : undefined,
-        };
-      } catch (e) {
-        fallidas.push(`${labelMuestra(ped.id)}: ${e instanceof Error ? e.message : 'error'}`);
-      } finally {
-        hechas++;
-        onPaso?.(`Armando las imágenes (${hechas} de ${pedidos.length})…`);
-      }
-    });
-    const listas = muestras.filter((x): x is MuestraGenerada => x != null);
-    if (listas.length === 0) throw new Error(fallidas[0] ?? 'No se pudo armar ninguna imagen');
-    const cuero = listas.find((x) => x.tipo === 'material' && x.id === 'cuero') ?? null;
-    const madera = listas.find((x) => x.tipo === 'material' && x.id === 'madera') ?? null;
-
-    const { data: row, error } = await updateMockupSolicitud(id, {
       mockup_cuero_url: cuero?.url ?? null,
-      mockup_cuero_path: cuero ? `mockups/solicitudes/${id}/material_cuero.jpg` : null,
+      mockup_cuero_path: cuero ? `${dir}/material_cuero.jpg` : null,
       mockup_madera_url: madera?.url ?? null,
-      mockup_madera_path: madera ? `mockups/solicitudes/${id}/material_madera.jpg` : null,
-      validacion: { ...validacion, muestras: listas, muestras_medida: m0.label },
+      mockup_madera_path: madera ? `${dir}/material_madera.jpg` : null,
+      mensaje_error: null,
       estado: 'completado',
     });
-    if (error || !row) throw error || new Error('No se pudo guardar el mockup');
+    if (error || !row) throw error || new Error('No se pudo guardar la muestra');
 
     let whatsappAviso: MuestraResultado['whatsappAviso'] = 'sin_whatsapp';
     if (wa && ENVIAR_POR_WHATSAPP) {
@@ -371,13 +297,12 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
     return {
       row,
       nombre,
-      fallidas,
       resultado: {
         solicitudId: id,
         mockupCueroUrl: row.mockup_cuero_url ?? null,
         mockupMaderaUrl: row.mockup_madera_url ?? null,
-        muestras: listas,
-        medidaLabel: m0.label,
+        muestras,
+        medidaLabel: input.medidaLabel,
         at: new Date().toISOString(),
         whatsappAviso,
       },

@@ -6,7 +6,7 @@
  * generar la muestra.
  */
 import { useState } from 'react';
-import { CheckCircle2, ChevronDown, ExternalLink, Info, Loader2 } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Info, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -41,6 +41,8 @@ interface Props {
   onGenerar: () => void;
   onNueva: () => void;
   disabled: boolean;
+  /** Hay documento pero todavía no tiene nada dibujado. */
+  sinTinta?: boolean;
 }
 
 function FresaBadge({ check, idle }: { check: MedidaCheck | undefined; idle: boolean }) {
@@ -239,12 +241,12 @@ export function MuestraPanel(props: Props) {
                     — {props.precios[i] != null ? formatArs(props.precios[i]!) : 'sin cotización'}
                   </span>
                 </span>
-                <FresaBadge check={checks[i]} idle={props.disabled && !checks[i]?.result} />
+                <FresaBadge check={checks[i]} idle={(props.disabled || Boolean(props.sinTinta)) && !checks[i]?.result} />
               </li>
             );
           })}
         </ul>
-        {props.minLado && !props.disabled ? (
+        {props.minLado && !props.disabled && !props.sinTinta ? (
           <p className="px-1 text-[10px] leading-snug text-muted-foreground">
             {props.minLado.running ? (
               <span className="inline-flex items-center gap-1">
@@ -286,7 +288,7 @@ export function MuestraPanel(props: Props) {
           {activeCheck?.error ? (
             <p className="px-1 py-2 text-xs text-destructive">No se pudo chequear: {activeCheck.error}</p>
           ) : !r ? (
-            <p className="px-1 py-2 text-xs text-muted-foreground">{props.disabled ? 'Cargá un logo para chequearlo.' : 'Chequeando…'}</p>
+            <p className="px-1 py-2 text-xs text-muted-foreground">{props.sinTinta ? 'Dibujá o escribí algo para chequearlo.' : props.disabled ? 'Cargá un logo para chequearlo.' : 'Chequeando…'}</p>
           ) : r.groups.length === 0 ? (
             <p className="flex items-center gap-1.5 px-1 py-2 text-xs text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
@@ -326,38 +328,14 @@ export function MuestraPanel(props: Props) {
       </div>
 
       {meta.resultado ? (
-        <div className="shrink-0 space-y-2 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-2.5">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-200">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-            Muestra generada{meta.resultado.medidaLabel ? ` a ${meta.resultado.medidaLabel}` : ''}
-            {meta.resultado.whatsappAviso === 'enviado'
-              ? ' y mandada por WhatsApp'
-              : meta.resultado.whatsappAviso === 'error'
-                ? ' (no se pudo mandar por WhatsApp)'
-                : ''}
+        <div className="flex shrink-0 items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-2.5 py-2">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden />
+          <p className="min-w-0 flex-1 text-[11px] leading-snug text-emerald-100">
+            Guardada{meta.resultado.medidaLabel ? ` a ${meta.resultado.medidaLabel}` : ''} ({meta.resultado.muestras?.length ?? 2} imágenes). Está en el
+            historial; las imágenes se ven en «Ver muestra».
           </p>
-          <div className="grid max-h-44 grid-cols-3 gap-1.5 overflow-y-auto">
-            {(meta.resultado.muestras?.length
-              ? meta.resultado.muestras
-              : [
-                  { id: 'cuero', label: 'Cuero', url: meta.resultado.mockupCueroUrl, noEntra: false },
-                  { id: 'madera', label: 'Madera', url: meta.resultado.mockupMaderaUrl, noEntra: false },
-                ]
-            ).map((mu) =>
-              mu.url ? (
-                <a key={mu.id} href={mu.url} target="_blank" rel="noreferrer" className="group block" title={mu.noEntra ? 'A esta medida no entra en el producto' : mu.label}>
-                  <img src={mu.url} alt={`Muestra: ${mu.label}`} className="aspect-[3/2] w-full rounded-md object-cover" loading="lazy" />
-                  <span className="mt-0.5 flex items-center gap-0.5 truncate text-[10px] text-muted-foreground group-hover:text-foreground">
-                    {mu.noEntra ? <span className="text-amber-300">no entra · </span> : null}
-                    {mu.label}
-                    <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden />
-                  </span>
-                </a>
-              ) : null,
-            )}
-          </div>
-          <Button type="button" variant="outline" size="sm" className="h-8 w-full text-xs" onClick={props.onNueva}>
-            Nueva muestra
+          <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 px-2 text-[11px]" onClick={props.onNueva}>
+            Nueva
           </Button>
         </div>
       ) : null}
@@ -384,9 +362,9 @@ export function MuestraPanel(props: Props) {
               meta.materiales.length + meta.productos.length === 0
             }
             onClick={props.onGenerar}
-            title="Las imágenes se arman a la medida marcada en la lista (clic en una medida para cambiarla)"
+            title="Guarda la muestra en el historial con las imágenes a la medida marcada (clic en una medida para cambiarla)"
           >
-            {meta.resultado ? 'Generar otra vez' : 'Generar muestra'} a {medidas[active]?.label ?? '—'}
+            {meta.resultado ? 'Guardar otra vez' : 'Guardar muestra'} a {medidas[active]?.label ?? '—'}
           </Button>
         )}
       </div>

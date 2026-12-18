@@ -1717,6 +1717,29 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 96,
+    date: '2026-12-18',
+    title: 'Texto, formas, pluma y colores en Mockups',
+    version: '2.13',
+    slides: [
+      {
+        heading: 'Texto con fuentes, recto o en arco',
+        body: 'Herramienta Texto (T): elegís la fuente (también las de tu compu o un archivo), el alto en mm del sello y si va recto o en arco arriba/abajo, como en los sellos redondos. Además Forma (U: rectángulo, círculo, línea) y Pluma (P: trazados con curvas). Se ven en azul hasta que tocás Aplicar o Enter. Para un sello solo de texto: Empezar en blanco.',
+        icon: Type,
+      },
+      {
+        heading: 'Colores: elegís qué queda',
+        body: 'Con Colores ves el logo original en colores y elegís cuáles quedan en negro (en el sello) y cuáles en blanco. Sirve para fotos o logos de varios colores.',
+        icon: ImageIcon,
+      },
+      {
+        heading: 'La muestra en grande y al instante',
+        body: 'Ver muestra (arriba a la derecha) muestra las imágenes en grande y se actualizan solas al cambiar la medida o el dibujo; en productos ves el logo al instante mientras se arma. Guardar usa esas imágenes, así que es mucho más rápido.',
+        icon: ZoomIn,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

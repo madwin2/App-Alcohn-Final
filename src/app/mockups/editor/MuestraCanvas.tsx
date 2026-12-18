@@ -11,8 +11,9 @@ import { SEVERITY_FILL } from '@/lib/fresa/textos';
 import { mmToDocPx, type ImageCheckResult } from '@/lib/fresa/raster/checkImage';
 import type { InkDoc } from './inkDoc';
 import { pointInPolygon } from './inkOps';
+import { drawObjeto, moverObjeto, objetoHit, objetoVacio, plumaPath, type Objeto, type ObjetoKind } from './objetos';
 
-export type Tool = 'mover' | 'rect' | 'lazo' | 'pincel' | 'goma' | 'mano';
+export type Tool = 'mover' | 'rect' | 'lazo' | 'pincel' | 'goma' | 'mano' | 'texto' | 'forma' | 'pluma';
 
 export interface MuestraCanvasHandle {
   fit: () => void;
@@ -36,6 +37,16 @@ interface Props {
   onPickGroup: (id: string | null) => void;
   /** Se pidió alternar la goma con Alt mientras se pinta. */
   altHeld: boolean;
+  /** Ver el original en colores (sin la tinta ni el chequeo). */
+  vistaColor: boolean;
+  /** Texto, forma o trazado que se está armando (todavía no es tinta). */
+  objeto: Objeto | null;
+  /** Píxeles del documento por mm del sello a la medida marcada. */
+  pxPerMm: number;
+  onObjeto: (o: Objeto | null) => void;
+  /** Pasa el objeto actual a la tinta. */
+  onCommitObjeto: () => void;
+  nuevoObjeto: (kind: ObjetoKind, pt: { x: number; y: number }) => Objeto;
 }
 
 interface View {
@@ -66,6 +77,9 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
     | { kind: 'lazo'; points: Array<{ x: number; y: number }> }
     | { kind: 'rect'; from: { x: number; y: number }; to: { x: number; y: number } }
     | { kind: 'move'; start: { x: number; y: number }; applied: { x: number; y: number } }
+    | { kind: 'objMove'; last: { x: number; y: number }; obj: Objeto }
+    | { kind: 'objCreate'; obj: Objeto }
+    | { kind: 'objPunto'; i: number; obj: Objeto; handle: boolean }
     | null
   >(null);
 
@@ -132,24 +146,40 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
     ctx.fillRect(0, 0, d.width, d.height);
     ctx.imageSmoothingEnabled = v.scale < 2;
     ctx.imageSmoothingQuality = 'high';
-    if (p.showOriginal && p.originalImg) {
+    const color = p.vistaColor && p.originalImg;
+    if (color) {
+      ctx.drawImage(p.originalImg!, d.placement.x, d.placement.y, d.placement.w, d.placement.h);
+    } else if (p.showOriginal && p.originalImg) {
       ctx.globalAlpha = 0.3;
       ctx.drawImage(p.originalImg, d.placement.x, d.placement.y, d.placement.w, d.placement.h);
       ctx.globalAlpha = 1;
     }
-    ctx.drawImage(d.canvas, 0, 0);
+    if (!color) ctx.drawImage(d.canvas, 0, 0);
     if (d.floating) {
       const f = d.floating;
       ctx.drawImage(f.canvas, f.rect.x + Math.round(f.dx), f.rect.y + Math.round(f.dy));
     }
     // Mientras se mueve algo, el chequeo está viejo: no se muestra.
-    const r = d.floating ? null : p.check;
+    const r = d.floating || color ? null : p.check;
     if (p.showProblems && r) {
       const k = r.workMmPerPx / r.docMmPerPx;
       ctx.imageSmoothingEnabled = false;
       ctx.globalAlpha = 0.9;
       ctx.drawImage(overlayCanvas(r), r.originX, r.originY, r.workWidth * k, r.workHeight * k);
       ctx.globalAlpha = 1;
+    }
+    // Objeto en armado: azul (pinta) o rojo (borra), encima de todo.
+    if (p.objeto) {
+      ctx.globalAlpha = 0.85;
+      drawObjeto(ctx, p.objeto, p.pxPerMm, p.objeto.borrar ? '#e11d48' : '#2563eb');
+      ctx.globalAlpha = 1;
+      if (p.objeto.kind === 'pluma' && p.objeto.puntos.length) {
+        ctx.beginPath();
+        plumaPath(ctx, p.objeto);
+        ctx.lineWidth = 1 / v.scale;
+        ctx.strokeStyle = '#2563eb';
+        ctx.stroke();
+      }
     }
     // Selección (hormigas): sigue a lo que se mueve.
     if (d.selection) {
@@ -195,6 +225,33 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
       ctx.strokeStyle = SEVERITY_FILL[hlGroup.severity];
       ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
       ctx.setLineDash([]);
+    }
+
+    // Puntos y manijas de la pluma (en pantalla).
+    if (p.objeto?.kind === 'pluma') {
+      p.objeto.puntos.forEach((pt, i) => {
+        const x = pt.x * v.scale + v.tx;
+        const y = pt.y * v.scale + v.ty;
+        if (pt.hx || pt.hy) {
+          ctx.strokeStyle = '#60a5fa';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x - pt.hx * v.scale, y - pt.hy * v.scale);
+          ctx.lineTo(x + pt.hx * v.scale, y + pt.hy * v.scale);
+          ctx.stroke();
+          for (const sgn of [-1, 1]) {
+            ctx.beginPath();
+            ctx.arc(x + sgn * pt.hx * v.scale, y + sgn * pt.hy * v.scale, 3, 0, Math.PI * 2);
+            ctx.fillStyle = '#60a5fa';
+            ctx.fill();
+          }
+        }
+        ctx.fillStyle = i === 0 && !(p.objeto as { cerrado: boolean }).cerrado ? '#facc15' : '#fff';
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(x - 4, y - 4, 8, 8);
+        ctx.strokeRect(x - 4, y - 4, 8, 8);
+      });
     }
 
     // Cursor del pincel.
@@ -341,6 +398,57 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
     return null;
   };
 
+  const measureCtx = useRef<CanvasRenderingContext2D | null>(null);
+  const measure = () => {
+    if (!measureCtx.current) measureCtx.current = document.createElement('canvas').getContext('2d');
+    return measureCtx.current ?? undefined;
+  };
+
+  /** Clic con texto, forma o pluma: tomar el objeto, crear uno nuevo o sumar un punto. */
+  const objetoDown = (pt: { x: number; y: number }, shift: boolean) => {
+    const p = propsRef.current;
+    const tol = 8 / view.current.scale;
+    const o = p.objeto;
+    if (p.tool === 'pluma') {
+      if (o?.kind === 'pluma' && !o.cerrado) {
+        const i = o.puntos.findIndex((q) => Math.hypot(q.x - pt.x, q.y - pt.y) <= tol);
+        if (i === 0 && o.puntos.length >= 3) {
+          p.onObjeto({ ...o, cerrado: true });
+          return;
+        }
+        if (i >= 0) {
+          drag.current = { kind: 'objPunto', i, obj: o, handle: false };
+          return;
+        }
+        const next = { ...o, puntos: [...o.puntos, { x: pt.x, y: pt.y, hx: 0, hy: 0 }] };
+        p.onObjeto(next);
+        drag.current = { kind: 'objPunto', i: next.puntos.length - 1, obj: next, handle: true };
+        return;
+      }
+      if (o?.kind === 'pluma') {
+        const i = o.puntos.findIndex((q) => Math.hypot(q.x - pt.x, q.y - pt.y) <= tol);
+        if (i >= 0) {
+          drag.current = { kind: 'objPunto', i, obj: o, handle: false };
+          return;
+        }
+      }
+      if (o) p.onCommitObjeto();
+      const nuevo = p.nuevoObjeto('pluma', pt);
+      p.onObjeto(nuevo);
+      drag.current = { kind: 'objPunto', i: 0, obj: nuevo, handle: true };
+      return;
+    }
+    if (o && o.kind === p.tool && objetoHit(o, pt, p.pxPerMm, tol, measure())) {
+      drag.current = { kind: 'objMove', last: pt, obj: o };
+      return;
+    }
+    if (o) p.onCommitObjeto();
+    const nuevo = p.nuevoObjeto(p.tool as ObjetoKind, pt);
+    p.onObjeto(nuevo);
+    drag.current = p.tool === 'forma' ? { kind: 'objCreate', obj: nuevo } : { kind: 'objMove', last: pt, obj: nuevo };
+    void shift;
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     const p = propsRef.current;
     hostRef.current?.focus({ preventScroll: true });
@@ -352,6 +460,10 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
       return;
     }
     if (e.button !== 0) return;
+    if (p.tool === 'texto' || p.tool === 'forma' || p.tool === 'pluma') {
+      objetoDown(pt, e.shiftKey);
+      return;
+    }
     if (p.tool === 'pincel' || p.tool === 'goma') {
       const mode = (p.tool === 'goma') !== p.altHeld ? 'erase' : 'paint';
       doc.beginStroke();
@@ -392,6 +504,27 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
       if (Math.hypot(pt.x - last.x, pt.y - last.y) * view.current.scale > 2) dr.points.push(pt);
     } else if (dr?.kind === 'rect') {
       dr.to = pt;
+    } else if (dr?.kind === 'objMove') {
+      dr.obj = moverObjeto(dr.obj, pt.x - dr.last.x, pt.y - dr.last.y);
+      dr.last = pt;
+      propsRef.current.onObjeto(dr.obj);
+    } else if (dr?.kind === 'objCreate' && dr.obj.kind === 'forma') {
+      let x1 = pt.x;
+      let y1 = pt.y;
+      if (e.shiftKey && dr.obj.shape !== 'linea') {
+        // Shift: cuadrado o círculo.
+        const side = Math.max(Math.abs(x1 - dr.obj.x0), Math.abs(y1 - dr.obj.y0));
+        x1 = dr.obj.x0 + Math.sign(x1 - dr.obj.x0 || 1) * side;
+        y1 = dr.obj.y0 + Math.sign(y1 - dr.obj.y0 || 1) * side;
+      }
+      dr.obj = { ...dr.obj, x1, y1 };
+      propsRef.current.onObjeto(dr.obj);
+    } else if (dr?.kind === 'objPunto' && dr.obj.kind === 'pluma') {
+      const puntos = dr.obj.puntos.slice();
+      const q = puntos[dr.i];
+      puntos[dr.i] = dr.handle ? { ...q, hx: pt.x - q.x, hy: pt.y - q.y } : { ...q, x: pt.x, y: pt.y };
+      dr.obj = { ...dr.obj, puntos };
+      propsRef.current.onObjeto(dr.obj);
     } else if (dr?.kind === 'move') {
       const tx = Math.round(pt.x - dr.start.x);
       const ty = Math.round(pt.y - dr.start.y);
@@ -408,6 +541,7 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
     drag.current = null;
     if (!dr) return;
     if (dr.kind === 'stroke') doc.endStroke();
+    else if (dr.kind === 'objCreate' && objetoVacio(dr.obj)) propsRef.current.onObjeto(null);
     else if (dr.kind === 'lazo') {
       const pts = dr.points;
       let area = 0;
@@ -438,6 +572,8 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
       ? 'grab'
       : props.tool === 'pincel' || props.tool === 'goma'
         ? 'none'
+        : props.tool === 'texto'
+          ? 'text'
         : props.tool === 'mover'
           ? 'move'
           : 'crosshair';

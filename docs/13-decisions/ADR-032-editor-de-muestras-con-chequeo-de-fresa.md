@@ -45,3 +45,8 @@ Los vendedores hacen las muestras en **Photoshop**, no en el Generador de Mockup
 - El chequeo muestra **«se rellena X %»** por medida (baja al agrandar). El conteo de lugares subía con la medida porque a medida chica los detalles se juntan en pocas manchas grandes; se reportó como error.
 - En el lienzo, solo la pintura roja/naranja (sin círculos ni números).
 
+## Actualización 2 (2026-12-18, pedido de Julián)
+
+- Herramientas nuevas: **texto** con fuentes (recto y en arco arriba/abajo), **formas** (rectángulo, círculo, línea), **pluma** (trazado con curvas) y **colores** (ver el original en colores y elegir qué colores van a negro y cuáles a blanco). Son objetos editables hasta «Aplicar»; después son tinta como el resto. **Empezar en blanco** para sellos solo de texto.
+- La muestra se ve **en grande en el centro** («Ver muestra») y se arma **en vivo**: cada cambio vuelve a pedir las imágenes (con caché) y en productos se ve al instante la foto con el logo superpuesto, como en la web. «Guardar» reusa esas imágenes y sube todo en paralelo: antes tardaba porque armaba las imágenes de a tres después de crear la solicitud y de esperar el nombre de la IA.
+

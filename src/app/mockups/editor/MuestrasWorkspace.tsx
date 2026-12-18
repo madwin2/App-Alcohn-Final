@@ -12,6 +12,11 @@ import {
   Eraser,
   Eye,
   EyeOff,
+  FilePlus2,
+  Palette,
+  PenTool,
+  Shapes,
+  Type,
   Hand,
   ImageIcon,
   Lasso,
@@ -50,6 +55,12 @@ import { fileToAiApiDataUrl } from '../mockupPageShared';
 import { InkDoc, coverageFromImage, loadImageFromBlob, type Placement } from './inkDoc';
 import { MuestraCanvas, type MuestraCanvasHandle, type Tool } from './MuestraCanvas';
 import { MuestraPanel, type MedidaCheck } from './MuestraPanel';
+import { MuestraVista } from './MuestraVista';
+import { ObjetoBar } from './ObjetoBar';
+import { ColoresPanel } from './ColoresPanel';
+import { coberturaDesdeColores, extraerColores, type ColorLogo } from './colores';
+import { aplicarMascara, DEFAULTS, objetoVacio, rasterizarObjeto, type Objeto, type ObjetoDefaults, type ObjetoKind } from './objetos';
+import { useMuestrasVivas, type ItemMuestra, type LogoMuestra } from './muestrasVivas';
 import { coverageToPngBlob, generarMuestra, ladoLargoMm, medidasDeMuestra, precioDe } from './generarMuestra';
 import {
   defaultMeta,
@@ -227,6 +238,17 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   const [dragOver, setDragOver] = useState(false);
   /** Re-render cuando cambia la tinta o la selección del documento activo. */
   const [docState, setDocState] = useState({ version: 0, hasSel: false, canUndo: false, canRedo: false });
+  /** Texto, forma o trazado que se está armando (todavía no es tinta). */
+  const [objeto, setObjeto] = useState<Objeto | null>(null);
+  const [objDefaults, setObjDefaults] = useState<ObjetoDefaults>(DEFAULTS);
+  /** Re-dibujar cuando termina de cargar una fuente. */
+  const [, setFuenteTick] = useState(0);
+  /** Panel de colores abierto (y si ya se aplicó un cambio, para poder volverlo atrás). */
+  const [coloresSes, setColoresSes] = useState<{ colores: ColorLogo[]; aplicado: boolean } | null>(null);
+  const [vistaColor, setVistaColor] = useState(false);
+  /** Centro: editar el dibujo o ver la muestra en grande. */
+  const [vista, setVista] = useState<'editar' | 'muestra'>('editar');
+  const [muestraSel, setMuestraSel] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<MuestraCanvasHandle>(null);
@@ -237,6 +259,12 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
 
   const tab = tabs.find((t) => t.id === activeId) ?? null;
   const doc = tab?.doc ?? null;
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const objetoRef = useRef(objeto);
+  objetoRef.current = objeto;
+  const objDefaultsRef = useRef(objDefaults);
+  objDefaultsRef.current = objDefaults;
 
   useEffect(() => {
     void fetchPreciosResolverInputForCotizacion()
@@ -430,6 +458,129 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   });
   const activeCheck = tabChecks[activeMedida]?.result ?? null;
 
+  // ------------------------------------------------------------------ texto, formas y pluma
+
+  /** Píxeles por mm del sello a la medida marcada (sin dibujo: el documento ocupa ~80 % de la medida). */
+  const pxPerMm = docMmPerPx
+    ? 1 / docMmPerPx
+    : doc && lados[activeMedida]
+      ? (Math.max(doc.width, doc.height) * 0.8) / lados[activeMedida]
+      : 10;
+  const pxPerMmRef = useRef(pxPerMm);
+  pxPerMmRef.current = pxPerMm;
+
+  const nuevoObjeto = useCallback((kind: ObjetoKind, pt: { x: number; y: number }): Objeto => {
+    const d = objDefaultsRef.current;
+    if (kind === 'texto') return { ...d.texto, x: pt.x, y: pt.y, text: '' };
+    if (kind === 'forma') return { ...d.forma, x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
+    return { ...d.pluma, puntos: [{ x: pt.x, y: pt.y, hx: 0, hy: 0 }], cerrado: false };
+  }, []);
+
+  /** Pasa el objeto a la tinta (se deshace con Ctrl+Z). */
+  const commitObjeto = useCallback(() => {
+    const o = objetoRef.current;
+    const d = docRef.current;
+    objetoRef.current = null;
+    setObjeto(null);
+    if (!o || !d || objetoVacio(o)) return;
+    const r = rasterizarObjeto(o, d.width, d.height, pxPerMmRef.current);
+    if (!r) return;
+    d.edit((cov) => {
+      aplicarMascara(cov, d.width, r.mask, r.rect, o.borrar);
+      return r.rect;
+    });
+  }, []);
+
+  // Al cambiar de herramienta, lo que se armaba queda aplicado; al cambiar de muestra, se descarta.
+  useEffect(() => {
+    if (objetoRef.current && objetoRef.current.kind !== tool) commitObjeto();
+  }, [tool, commitObjeto]);
+  useEffect(() => {
+    setObjeto(null);
+    setColoresSes(null);
+    setVistaColor(false);
+  }, [activeId]);
+
+  // ------------------------------------------------------------------ colores
+
+  const abrirColores = useCallback(() => {
+    if (!tab?.originalImg) return;
+    setColoresSes({ colores: extraerColores(tab.originalImg), aplicado: false });
+    setVistaColor(true);
+    setVista('editar');
+    setTool((t) => (t === 'texto' || t === 'forma' || t === 'pluma' ? 'mover' : t));
+  }, [tab?.originalImg]);
+
+  const cambiarColores = useCallback(
+    (colores: ColorLogo[]) => {
+      const d = docRef.current;
+      if (!d || !tab?.originalImg || !coloresSes) return;
+      if (coloresSes.aplicado) d.undo();
+      d.replaceAll(coberturaDesdeColores(tab.originalImg, d.width, d.height, d.placement, colores));
+      setColoresSes({ colores, aplicado: true });
+      setVistaColor(false);
+    },
+    [coloresSes, tab?.originalImg],
+  );
+
+  const cerrarColores = useCallback(
+    (cancelar: boolean) => {
+      if (cancelar && coloresSes?.aplicado) docRef.current?.undo();
+      setColoresSes(null);
+      setVistaColor(false);
+    },
+    [coloresSes],
+  );
+
+  // ------------------------------------------------------------------ muestra en vivo
+
+  const itemsMuestra = useMemo<ItemMuestra[]>(
+    () =>
+      tab
+        ? [
+            ...tab.meta.materiales.map((id) => ({ tipo: 'material' as const, id })),
+            ...tab.meta.productos.map((id) => ({ tipo: 'producto' as const, id })),
+          ]
+        : [],
+    [tab?.meta.materiales, tab?.meta.productos], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const medidaM = medidas[activeMedida] ?? null;
+  const medidaMuestra = medidaM ? { label: medidaM.label, anchoMm: medidaM.anchoCm * 10, altoMm: medidaM.altoCm * 10 } : null;
+  const chkActivo = tabChecks[activeMedida];
+  const muestraLista = Boolean(doc && box && chkActivo?.result && !chkActivo.pending);
+  const versionMuestra = muestraLista && tab ? `${tab.id}|${docState.version}|${(lados[activeMedida] ?? 0).toFixed(2)}` : null;
+  const logoSrc = useRef<{ doc: InkDoc | null; result: ImageCheckResult | null }>({ doc: null, result: null });
+  logoSrc.current = { doc, result: muestraLista ? chkActivo!.result : null };
+
+  /** Dibujo «como sale» a la medida marcada: lo que la fresa no saca, rellenado. */
+  const getLogo = useCallback(async (): Promise<LogoMuestra | null> => {
+    const { doc: d, result: r } = logoSrc.current;
+    if (!d || !r) return null;
+    const cov = machinedCoverage(d.cov, d.width, d.height, r);
+    const toUrl = (b: Blob) =>
+      new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result));
+        fr.onerror = () => reject(fr.error);
+        fr.readAsDataURL(b);
+      });
+    const [logo, overlay] = await Promise.all([
+      coverageToPngBlob(cov, d.width, d.height).then(toUrl),
+      coverageToPngBlob(cov, d.width, d.height, 900, { transparente: true, sinMargen: true }).then(toUrl),
+    ]);
+    const b = inkBox(cov, d.width, d.height);
+    return { logo, overlay, aspect: b ? (b.maxX - b.minX) / Math.max(1, b.maxY - b.minY) : 1 };
+  }, []);
+
+  const vivas = useMuestrasVivas({
+    activo: vista === 'muestra',
+    version: versionMuestra,
+    items: itemsMuestra,
+    prioridad: muestraSel,
+    medida: medidaMuestra,
+    getLogo,
+  });
+
   useEffect(() => setHighlight(null), [activeId, activeMedida]);
 
   const pickGroup = useCallback(
@@ -448,11 +599,12 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   // ------------------------------------------------------------------ cargar imágenes
 
   const loadIntoTab = useCallback(
-    async (id: string, file: Blob, name: string, meta?: Partial<MuestraMeta>) => {
+    async (id: string, file: Blob, name: string, meta?: Partial<MuestraMeta>, enBlanco = false) => {
       updateTab(id, { busy: 'Leyendo la imagen…', busyKind: 'leer' });
       try {
         const img = await loadImageFromBlob(file);
-        const d = await InkDoc.fromImage(img);
+        const leido = await InkDoc.fromImage(img);
+        const d = enBlanco ? new InkDoc(leido.width, leido.height, new Uint8Array(leido.width * leido.height), leido.placement) : leido;
         updateTab(id, (t) => ({
           doc: d,
           original: file,
@@ -495,6 +647,24 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
     },
     [activeId, addTab, loadIntoTab, toast],
   );
+
+  /** Muestra sin logo (solo texto y formas): una hoja en blanco de 3:2. */
+  const empezarEnBlanco = useCallback(() => {
+    const c = document.createElement('canvas');
+    c.width = 1500;
+    c.height = 1000;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    c.toBlob((b) => {
+      if (!b) return;
+      const cur = tabsRef.current.find((t) => t.id === activeId);
+      const target = cur && !cur.doc && !cur.busy ? cur.id : addTab();
+      if (target) void loadIntoTab(target, b, 'en-blanco.png', undefined, true);
+      setTool('texto');
+    }, 'image/png');
+  }, [activeId, addTab, loadIntoTab]);
 
   useImperativeHandle(
     ref,
@@ -610,33 +780,38 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
 
   // ------------------------------------------------------------------ generar
 
+  /** Guarda la muestra: usa las imágenes de la vista «Muestra» (pide las que falten). */
   const generar = useCallback(async () => {
     if (!tab?.doc || !tab.original) return;
     const id = tab.id;
     const d = tab.doc;
-    if (d.floating) d.commitFloating();
-    const chk = tabChecks[activeMedida];
-    const medidaMuestra = medidas[activeMedida];
-    if (!medidaMuestra || !chk?.result || chk.pending) {
+    if (objetoRef.current || d.floating) {
+      commitObjeto();
+      d.commitFloating();
+      toast({ title: 'Se aplicó lo que estabas armando', description: 'Esperá que termine el chequeo y guardá de nuevo.' });
+      return;
+    }
+    if (!versionMuestra || !medidaM) {
       toast({ title: 'Esperá un segundo', description: 'Está terminando el chequeo de fresa a esa medida.' });
       return;
     }
-    if (tab.meta.materiales.length + tab.meta.productos.length === 0) {
+    if (!itemsMuestra.length) {
       toast({ title: 'Elegí al menos un material o producto', variant: 'destructive' });
       return;
     }
-    updateTab(id, { busy: 'Preparando…', busyKind: 'generar' });
+    setVista('muestra');
+    updateTab(id, { busy: 'Armando las imágenes…', busyKind: 'generar' });
     try {
+      const { imagenes, fallidas } = await vivas.obtenerTodas();
+      if (!imagenes.length) throw new Error(fallidas[0] ?? 'No se pudo armar ninguna imagen');
       const dibujo = await d.toPngBlob('white');
-      // Lo que la fresa no saca a esta medida queda rellenado: la muestra es como sale.
-      const comoSale = await coverageToPngBlob(machinedCoverage(d.cov, d.width, d.height, chk.result), d.width, d.height);
       const out = await generarMuestra({
         meta: tab.meta,
         original: tab.original,
         originalName: tab.originalName,
         dibujo,
-        comoSale,
-        medidaMuestra,
+        imagenes,
+        medidaLabel: medidaM.label,
         medidas,
         precios,
         fresa: medidas.map((m, i) => ({
@@ -651,22 +826,20 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
       persist(id);
       onHistoryRefresh();
       toast({
-        title: out.fallidas.length ? 'Muestra lista, con faltantes' : 'Muestra lista',
-        description: out.fallidas.length
-          ? `No se pudo armar: ${out.fallidas.join(' · ')}`
+        title: fallidas.length ? 'Muestra guardada, con faltantes' : 'Muestra guardada',
+        description: fallidas.length
+          ? `No se pudo armar: ${fallidas.join(' · ')}`
           : out.resultado.whatsappAviso === 'enviado'
             ? 'Se le mandó al cliente por WhatsApp con las medidas y precios.'
-            : out.resultado.whatsappAviso === 'error'
-              ? 'Se guardó, pero no se pudo mandar por WhatsApp.'
-              : 'Se guardó en el historial.',
-        variant: out.fallidas.length ? 'destructive' : undefined,
+            : 'Quedó en el historial.',
+        variant: fallidas.length ? 'destructive' : undefined,
       });
     } catch (e) {
-      toast({ title: 'No se pudo generar', description: e instanceof Error ? e.message : '', variant: 'destructive' });
+      toast({ title: 'No se pudo guardar', description: e instanceof Error ? e.message : '', variant: 'destructive' });
     } finally {
       updateTab(id, { busy: null, busyKind: null });
     }
-  }, [activeMedida, medidas, onHistoryRefresh, persist, precios, tab, tabChecks, toast, updateTab]);
+  }, [commitObjeto, itemsMuestra.length, medidaM, medidas, onHistoryRefresh, persist, precios, tab, tabChecks, toast, updateTab, versionMuestra, vivas]);
 
   // ------------------------------------------------------------------ teclado
 
@@ -683,7 +856,12 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       let handled = true;
-      if (e.key === ' ') setPanHeld(true);
+      const obj = objetoRef.current;
+      if (obj && e.key === 'Enter') commitObjeto();
+      else if (obj && e.key === 'Escape') setObjeto(null);
+      else if (obj?.kind === 'pluma' && (e.key === 'Backspace' || e.key === 'Delete')) {
+        setObjeto(obj.puntos.length > 1 ? { ...obj, puntos: obj.puntos.slice(0, -1), cerrado: false } : null);
+      } else if (e.key === ' ') setPanHeld(true);
       else if (e.key === 'Alt') setAltHeld(true);
       else if (ctrl && k === 'z' && !e.shiftKey) d?.undo();
       else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) d?.redo();
@@ -696,6 +874,9 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
       else if (k === 'b') setTool('pincel');
       else if (k === 'e') setTool('goma');
       else if (k === 'h') setTool('mano');
+      else if (k === 't') setTool('texto');
+      else if (k === 'u') setTool('forma');
+      else if (k === 'p') setTool('pluma');
       else if (k === 'f') setShowProblems((v) => !v);
       else if (k === '0') canvasRef.current?.fit();
       else if (k === '1') canvasRef.current?.actualSize();
@@ -736,7 +917,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
       window.removeEventListener('keyup', onUp, true);
       window.removeEventListener('blur', onBlur);
     };
-  }, [active, activeId]);
+  }, [active, activeId, commitObjeto]);
 
   // ------------------------------------------------------------------ vista
 
@@ -802,6 +983,27 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
         </button>
+        {doc ? (
+          <div className="mb-1 ml-auto flex shrink-0 rounded-lg bg-black/30 p-0.5 text-xs">
+            {([
+              ['editar', 'Editar'],
+              ['muestra', 'Ver muestra'],
+            ] as const).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => {
+                  if (v === 'muestra') commitObjeto();
+                  setVista(v);
+                }}
+                className={cn('rounded-md px-3 py-1', vista === v ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}
+                title={v === 'muestra' ? 'Ver las imágenes de la muestra en grande (se actualizan solas)' : 'Volver a editar el dibujo'}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex min-h-0 flex-1">
@@ -813,6 +1015,16 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
           <ToolBtn current={tool} onPick={setTool} t="pincel" icon={Brush} label="Pincel (Alt: borra)" keyHint="B" />
           <ToolBtn current={tool} onPick={setTool} t="goma" icon={Eraser} label="Goma (Alt: pinta)" keyHint="E" />
           <ToolBtn current={tool} onPick={setTool} t="mano" icon={Hand} label="Mano (o mantener Espacio)" keyHint="H" />
+          <ToolBtn current={tool} onPick={setTool} t="texto" icon={Type} label="Texto (recto o en arco, con fuentes)" keyHint="T" />
+          <ToolBtn current={tool} onPick={setTool} t="forma" icon={Shapes} label="Forma: rectángulo, círculo o línea" keyHint="U" />
+          <ToolBtn current={tool} onPick={setTool} t="pluma" icon={PenTool} label="Pluma: trazado con curvas" keyHint="P" />
+          <IconBtn
+            onClick={() => (coloresSes ? cerrarColores(false) : abrirColores())}
+            icon={Palette}
+            label="Colores: ver el original en colores y elegir cuáles quedan en negro y cuáles en blanco"
+            pressed={Boolean(coloresSes)}
+            disabled={!tab?.originalImg || !doc}
+          />
           <div className="my-1 h-px w-6 bg-white/10" />
           <button
             type="button"
@@ -895,7 +1107,16 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
 
         {/* Lienzo */}
         <div className="relative min-h-0 min-w-0 flex-1">
-          {doc && tab ? (
+          {doc && tab && vista === 'muestra' ? (
+            <MuestraVista
+              items={itemsMuestra}
+              estado={vivas.estado}
+              seleccion={muestraSel}
+              onSeleccion={setMuestraSel}
+              medida={medidaMuestra}
+              logo={vivas.logo}
+            />
+          ) : doc && tab ? (
             <MuestraCanvas
               ref={canvasRef}
               doc={doc}
@@ -909,6 +1130,12 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
               check={activeCheck}
               highlightGroupId={highlight}
               onPickGroup={pickGroup}
+              vistaColor={vistaColor}
+              objeto={objeto}
+              pxPerMm={pxPerMm}
+              onObjeto={setObjeto}
+              onCommitObjeto={commitObjeto}
+              nuevoObjeto={nuevoObjeto}
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
@@ -921,13 +1148,41 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
                     Arrastralo acá, pegalo con Ctrl+V o elegí un archivo. Sirve un PNG exportado de Photoshop con fondo transparente,
                     o cualquier imagen con fondo liso.
                   </p>
-                  <Button type="button" variant="outline" size="sm" className="mt-2 rounded-full px-5" onClick={() => fileInputRef.current?.click()}>
-                    Elegir imagen
-                  </Button>
+                  <div className="mt-2 flex gap-2">
+                    <Button type="button" variant="outline" size="sm" className="rounded-full px-5" onClick={() => fileInputRef.current?.click()}>
+                      Elegir imagen
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" className="rounded-full px-4" onClick={empezarEnBlanco}>
+                      <FilePlus2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      Empezar en blanco (solo texto)
+                    </Button>
+                  </div>
                 </>
               )}
             </div>
           )}
+          {doc && vista === 'editar' && (tool === 'texto' || tool === 'forma' || tool === 'pluma') ? (
+            <ObjetoBar
+              kind={tool}
+              objeto={objeto}
+              defaults={objDefaults}
+              onObjeto={setObjeto}
+              onDefaults={setObjDefaults}
+              onAplicar={commitObjeto}
+              onCancelar={() => setObjeto(null)}
+              onFuenteLista={() => setFuenteTick((n) => n + 1)}
+            />
+          ) : null}
+          {doc && vista === 'editar' && coloresSes ? (
+            <ColoresPanel
+              colores={coloresSes.colores}
+              onChange={cambiarColores}
+              vistaColor={vistaColor}
+              onVistaColor={setVistaColor}
+              onListo={() => cerrarColores(false)}
+              onCancelar={() => cerrarColores(true)}
+            />
+          ) : null}
           {dragOver ? (
             <div className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/60 bg-primary/10 text-sm font-medium">
               Soltá la imagen para abrirla
@@ -939,7 +1194,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
               {busy}
             </div>
           ) : null}
-          {doc && docMmPerPx && activeCheck ? (
+          {doc && vista === 'editar' && docMmPerPx && activeCheck ? (
             <div className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-1 text-[10px] tabular-nums text-white/85">
               Dibujo {mm(activeCheck.designMm.width / 10, 1)} × {mm(activeCheck.designMm.height / 10, 1)} cm ·{' '}
               {tool === 'pincel' || tool === 'goma' ? `pincel ${mm(brushMm)} mm · ` : ''}rueda: zoom · espacio: mover
@@ -963,6 +1218,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
               onGenerar={() => void generar()}
               onNueva={() => addTab()}
               disabled={!doc || Boolean(busy)}
+              sinTinta={Boolean(doc) && !box}
             />
           ) : null}
         </div>
