@@ -78,6 +78,14 @@ export interface ImageCheckResult {
   /** Lugares (zonas cercanas agrupadas, como en vectores), sin los «OK». */
   groups: FresaGroup[];
   counts: { alta: number; media: number };
+  /**
+   * Qué parte del dibujo cambia al mecanizar (en % de la tinta): el blanco al
+   * que la fresa no llega. Baja con la medida (los lugares pueden subir: a
+   * medida chica muchos detalles se juntan en una sola mancha).
+   */
+  rellenoPct: { alta: number; media: number; total: number };
+  /** Por píxel de trabajo: 1 = blanco que la fresa no saca (se rellena). */
+  unreached: Uint8Array;
   /** La imagen tiene poco detalle para esta medida: el chequeo es aproximado. */
   lowResolution: boolean;
   /** Medida del dibujo en mm (ancho × alto). */
@@ -138,6 +146,17 @@ export function checkImage(req: ImageCheckRequest): ImageCheckResult | null {
 
   const res = analyzeRaster({ ink, width: workWidth, height: workHeight, mmPerPx: workMmPerPx, profile: FRESA_FINA });
   const groups = groupZones(res.zones).filter((g) => g.severity !== 'baja');
+  let inkPx = 0;
+  for (let i = 0; i < ink.length; i++) inkPx += ink[i];
+  let altaPx = 0;
+  let mediaPx = 0;
+  let missPx = 0;
+  for (let i = 0; i < res.overlay.length; i++) {
+    if (res.overlay[i] === 2) altaPx++;
+    else if (res.overlay[i] === 1) mediaPx++;
+    missPx += res.unreached[i];
+  }
+  const pct = (v: number) => (inkPx > 0 ? (100 * v) / inkPx : 0);
   return {
     longSideMm: req.longSideMm,
     docMmPerPx,
@@ -153,6 +172,8 @@ export function checkImage(req: ImageCheckRequest): ImageCheckResult | null {
       alta: groups.filter((g) => g.severity === 'alta').length,
       media: groups.filter((g) => g.severity === 'media').length,
     },
+    rellenoPct: { alta: pct(altaPx), media: pct(mediaPx), total: pct(missPx) },
+    unreached: res.unreached,
     lowResolution: docMmPerPx > LOW_RES_MM_PER_PX,
     designMm: { width: boxW * docMmPerPx, height: boxH * docMmPerPx },
     durationMs: Math.round(performance.now() - t0),
@@ -162,4 +183,32 @@ export function checkImage(req: ImageCheckRequest): ImageCheckResult | null {
 /** Punto en mm de la grilla → píxel del documento. */
 export function mmToDocPx(r: Pick<ImageCheckResult, 'docMmPerPx' | 'originX' | 'originY'>, p: { x: number; y: number }) {
   return { x: r.originX + p.x / r.docMmPerPx, y: r.originY + p.y / r.docMmPerPx };
+}
+
+/**
+ * Cobertura del documento «como sale»: lo que la fresa no saca queda negro.
+ * Se pinta a la resolución del documento con la grilla de trabajo más cercana.
+ */
+export function machinedCoverage(
+  cov: Uint8Array,
+  width: number,
+  height: number,
+  r: Pick<ImageCheckResult, 'docMmPerPx' | 'workMmPerPx' | 'originX' | 'originY' | 'workWidth' | 'workHeight' | 'unreached'>,
+): Uint8Array {
+  const out = new Uint8Array(cov);
+  const k = r.workMmPerPx / r.docMmPerPx;
+  const x0 = Math.max(0, Math.floor(r.originX));
+  const y0 = Math.max(0, Math.floor(r.originY));
+  const x1 = Math.min(width, Math.ceil(r.originX + r.workWidth * k));
+  const y1 = Math.min(height, Math.ceil(r.originY + r.workHeight * k));
+  for (let y = y0; y < y1; y++) {
+    const wy = Math.floor((y + 0.5 - r.originY) / k);
+    if (wy < 0 || wy >= r.workHeight) continue;
+    for (let x = x0; x < x1; x++) {
+      const wx = Math.floor((x + 0.5 - r.originX) / k);
+      if (wx < 0 || wx >= r.workWidth) continue;
+      if (r.unreached[wy * r.workWidth + wx]) out[y * width + x] = 255;
+    }
+  }
+  return out;
 }

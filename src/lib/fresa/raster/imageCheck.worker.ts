@@ -18,7 +18,7 @@ ctx.onmessage = (ev) => {
   const { id, ...req } = ev.data;
   try {
     const result = checkImage(req);
-    ctx.postMessage({ id, ok: true, result }, result ? [result.overlay.buffer] : []);
+    ctx.postMessage({ id, ok: true, result }, result ? [result.overlay.buffer, result.unreached.buffer] : []);
   } catch (error) {
     ctx.postMessage({ id, ok: false, error: error instanceof Error ? error.message : String(error) });
   }

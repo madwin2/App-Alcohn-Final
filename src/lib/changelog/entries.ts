@@ -1694,6 +1694,29 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 95,
+    date: '2026-12-18',
+    title: 'Muestras en más materiales y productos',
+    version: '2.12',
+    slides: [
+      {
+        heading: 'Más materiales y en productos',
+        body: 'Las muestras salen con el generador nuevo de la web: cuero, madera, cuerina, cartón, cerámica, lacre, jabón, pan, fruta, hielo y chocolate, y el logo puesto en productos (billetera, cinturón, tabla de picada, taza, caja kraft y más) a la medida real.',
+        icon: Package,
+      },
+      {
+        heading: 'Si la fresa no pasa, sale rellenado',
+        body: 'Ya no hace falta corregir todo para mandar la muestra: las imágenes se arman como va a quedar el sello a la medida marcada, con lo que la fresa no saca rellenado. Cada medida dice qué parte se rellena (baja al agrandar).',
+        icon: ScanSearch,
+      },
+      {
+        heading: 'Solo pintado, sin círculos',
+        body: 'En el logo, lo que no sale se pinta de rojo (grave) o naranja (se nota). Tocás un lugar de la lista y el logo se acerca ahí.',
+        icon: PencilRuler,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

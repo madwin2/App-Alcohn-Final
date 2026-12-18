@@ -2,7 +2,7 @@
 
 [← Volver al índice](README.md)
 
-El **Generador de Mockups** es un editor para armar la muestra del cliente: cargás el logo, lo retocás como en Photoshop hasta que la fresa pase por todos lados, y la app arma las imágenes en **cuero** y **madera** con **medidas y precios**. Se llega desde **Mockups** en el menú.
+El **Generador de Mockups** es un editor para armar la muestra del cliente: cargás el logo, lo retocás como en Photoshop hasta que la fresa pase por todos lados, y la app arma las imágenes en los **materiales** y **productos** que elijas, con **medidas y precios**. Se llega desde **Mockups** en el menú.
 
 La idea: que lo que aprueba el cliente **ya se pueda mecanizar**, así después no hay que tocar el logo en Vectorización ni en Aspire.
 
@@ -15,18 +15,18 @@ La idea: que lo que aprueba el cliente **ya se pueda mecanizar**, así después 
 ## Hacer una muestra
 
 1. **Cargá el logo**: arrastralo, pegalo con **Ctrl+V** o tocá **Elegir imagen**. Sirve un PNG exportado de Photoshop con fondo transparente (el color no importa) o cualquier imagen con fondo liso. Si el logo es claro sobre fondo oscuro, la app lo da vuelta sola; si no, **⋯ → Invertir**.
-2. Completá **Nombre** (si lo dejás vacío, la IA sugiere uno), **WhatsApp** y **Material** (**Cuero**, **Madera** o **Ambos**). El WhatsApp queda guardado con la muestra, pero **por ahora no se le manda nada al cliente**: mandale las imágenes vos desde el WhatsApp de la empresa.
+2. Completá **Nombre** (si lo dejás vacío, la IA sugiere uno), **WhatsApp**, los **Materiales** (cuero, madera, cuerina, cartón, cerámica, lacre, jabón, pan, fruta, hielo, chocolate; se pueden elegir varios) y, si querés, **En productos** (billetera, cinturón, tabla de picada, taza, caja kraft y más: el logo aparece en el producto a la medida real). El WhatsApp queda guardado con la muestra, pero **por ahora no se le manda nada al cliente**: mandale las imágenes vos desde el WhatsApp de la empresa.
 3. Elegí las **medidas**: **4 · 6 · 8** (lado largo de 4, 6 y 8 cm) o **Ancho** con un número (cotiza ese ancho, 1 cm menos y 1 cm más). Tildá las que van en el mensaje.
-4. Mirá el **chequeo de fresa**: cada medida dice **sale bien**, cuántos problemas **graves** tiene y cuántos **se notan**. Tocá una medida para ver sus problemas en el logo: **rojo** = grave (cambia lo que se lee, por ejemplo una e que se ve como c), **amarillo** = se nota pero se lee. Abajo dice **Sin graves desde X cm**: desde esa medida el logo sale sin problemas graves tal como está.
+4. Mirá el **chequeo de fresa**: cada medida dice **sale bien** o **se rellena X %**: qué parte del dibujo la fresa no saca (cuanto más grande la medida, más chico el %). Tocá una medida para ver en el logo lo que no sale, **pintado**: **rojo** = grave (cambia lo que se lee, por ejemplo una e que se ve como c), **naranja** = se nota pero se lee. En la lista de abajo están los lugares; tocá uno y el logo se acerca ahí. Abajo dice **Sin graves desde X cm**: desde esa medida el logo sale sin problemas graves tal como está.
 5. **Corregí** lo que haga falta (ver herramientas). El chequeo se actualiza solo a medida que editás.
-6. Tocá **Generar mockup**. Si a alguna medida tildada le quedan graves, te avisa: corregilo, destildá esa medida o tocá **Generar igual**.
-7. Aparecen las imágenes en cuero y madera (clic para abrirlas) y la muestra queda en el Historial. **Nueva muestra** abre otra pestaña.
+6. Marcá en la lista la medida con la que querés las imágenes (la que está resaltada) y tocá **Generar muestra a …**. Si quedan cosas pintadas, **igual se genera**: en las imágenes lo que la fresa no saca aparece **rellenado**, como va a quedar el sello de verdad.
+7. Aparecen las imágenes de cada material y producto (clic para abrirlas; «no entra» = a esa medida el logo no entra en ese producto) y la muestra queda en el Historial. **Nueva muestra** abre otra pestaña.
 
 ## Herramientas
 
 | Herramienta | Tecla | Para qué |
 |---|---|---|
-| **Mover** | V | Arrastrar lo seleccionado. Sin selección, mueve la vista; un clic en un círculo del chequeo lo marca. |
+| **Mover** | V | Arrastrar lo seleccionado. Sin selección, mueve la vista; un clic sobre algo pintado lo marca en la lista. |
 | **Rectángulo** / **Lazo** | M / L | Seleccionar una parte (una letra, una línea de texto) para moverla, borrarla (**Supr**) o engrosarla/afinarla. Adentro de la selección también se arrastra. Flechas: mover de a un poquito (Shift: más). **Esc** deselecciona. |
 | **Pincel** / **Goma** | B / E | Pintar o borrar. El tamaño está en **mm del sello** (el número debajo; **[** y **]** lo cambian). Con **Alt** apretado, el pincel borra y la goma pinta. Con una selección, solo pinta adentro. |
 | **Mano** | H o Espacio | Mover la vista. La **rueda** hace zoom; **0** muestra todo. |

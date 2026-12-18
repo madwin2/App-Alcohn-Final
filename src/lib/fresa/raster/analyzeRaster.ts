@@ -56,6 +56,11 @@ export interface RasterCheckResult {
   overlay: Uint8Array;
   /** Esquinas descartadas (como en vectores, para depurar). */
   ignoredCorners: number;
+  /**
+   * Por píxel de la imagen: 1 = blanco al que la fresa no llega (queda en
+   * relieve al mecanizar, aunque sea un rincón chico que no se avisa).
+   */
+  unreached: Uint8Array;
 }
 
 /** Media pixel de tolerancia: la grilla redondea los bordes a centros de píxel. */
@@ -108,7 +113,8 @@ export function analyzeRaster(input: RasterCheckInput): RasterCheckResult {
     }
   }
   const overlay = new Uint8Array(input.width * input.height);
-  if (inkMaxX < 0) return { zones: [], overlay, ignoredCorners: 0 };
+  const unreached = new Uint8Array(input.width * input.height);
+  if (inkMaxX < 0) return { zones: [], overlay, ignoredCorners: 0, unreached };
 
   // ---------------------------------------------------------------- qué alcanza la fresa
   // Radio libre de cada píxel blanco: distancia al borde del negro.
@@ -122,6 +128,10 @@ export function analyzeRaster(input: RasterCheckInput): RasterCheckResult {
     if (ink[i]) continue;
     if (dCenters[i] <= R) reached[i] = 1;
     else miss[i] = 1;
+  }
+  for (let y = 0; y < input.height; y++) {
+    const row = (y + pad) * W + pad;
+    for (let x = 0; x < input.width; x++) if (miss[row + x]) unreached[y * input.width + x] = 1;
   }
 
   // ---------------------------------------------------------------- piezas y huecos
@@ -443,5 +453,5 @@ export function analyzeRaster(input: RasterCheckInput): RasterCheckResult {
     }
   }
 
-  return { zones: sorted, overlay, ignoredCorners };
+  return { zones: sorted, overlay, ignoredCorners, unreached };
 }

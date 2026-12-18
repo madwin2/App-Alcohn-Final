@@ -8,6 +8,7 @@
 
 - `checkImage.ts`: la tinta (cobertura ≥ 50 %) se lleva a una grilla de **0,02 mm por píxel** (o más gruesa para no pasar de 2400 px de lado). La escala sale del lado largo del dibujo = lado largo de la medida. Avisa «aproximado» si la imagen tiene más de 0,075 mm por píxel.
 - `analyzeRaster.ts`: apertura del blanco con un círculo de `gapOkMm` (transformada de distancia exacta, `grid.ts`); ojos por el círculo más grande que entra; zonas que no alcanza: esquina (área < 0,03 mm² o largo < 0,25 mm sin dos piezas), ángulo (una boca y se angosta), letras que se pegan (dos piezas: espacio más angosto y largo de la «lente» a menos del corte de grave) o rincón. Misma gravedad (`gapSeverity`, ojos, rincón con la fresa casi sin entrar) y mismos lugares (`groupZones`). Perfil: `FRESA_FINA` (con repaso).
+- `rellenoPct` (alta / media / total, en % de la tinta) y `unreached` (blanco al que la fresa no llega, incluidos rincones chicos que no se avisan); `machinedCoverage` arma el dibujo «como sale» para las muestras.
 - Compensación de grilla: el máximo de una distancia medida en centros de píxel queda ~¼ px corto; se suma (`SUBPX`).
 - Pruebas: figuras y tres logos reales contra vectores (`analyzeRaster.test.ts`, `casosReales.raster.test.ts`). Diferencias que quedan: casos al límite (una unión finísima que la imagen no dibuja, un rincón justo en el corte de 0,05 mm de profundidad).
 

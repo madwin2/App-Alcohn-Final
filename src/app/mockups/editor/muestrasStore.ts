@@ -7,10 +7,27 @@ import type { Placement } from './inkDoc';
 
 export type MaterialChoice = 'cuero' | 'madera' | 'ambos';
 
+/** Una imagen de la muestra: un material o un producto. */
+export interface MuestraGenerada {
+  tipo: 'material' | 'producto';
+  /** Id de la web (`cuero`, `cuero-billetera`, …). */
+  id: string;
+  label: string;
+  url: string;
+  /** Productos: detalle de la marca de cerca. */
+  zoomUrl?: string | null;
+  /** Productos: el logo a esa medida no entra en el lugar del producto. */
+  noEntra?: boolean;
+}
+
 export interface MuestraResultado {
   solicitudId: string;
   mockupCueroUrl: string | null;
   mockupMaderaUrl: string | null;
+  /** Todas las imágenes (materiales y productos). Vacío en muestras viejas. */
+  muestras?: MuestraGenerada[];
+  /** Medida a la que se armó («como sale» con la fresa). */
+  medidaLabel?: string;
   at: string;
   whatsappAviso: 'enviado' | 'error' | 'sin_whatsapp';
 }
@@ -18,7 +35,12 @@ export interface MuestraResultado {
 export interface MuestraMeta {
   nombre: string;
   whatsapp: string;
-  material: MaterialChoice;
+  /** Solo en borradores viejos: se pasa a `materiales`. */
+  material?: MaterialChoice;
+  /** Materiales de la muestra (ids del generador de la web). */
+  materiales: string[];
+  /** Productos de la muestra (ids del generador de la web). */
+  productos: string[];
   /** Medidas a cotizar: 4/6/8 cm de lado largo, o un ancho a medida (±1 cm). */
   medidaModo: 'estandar' | 'ancho';
   anchoCm: string;
@@ -45,7 +67,8 @@ export interface MuestraRecord {
 export const defaultMeta = (): MuestraMeta => ({
   nombre: '',
   whatsapp: '',
-  material: 'ambos',
+  materiales: ['cuero', 'madera'],
+  productos: [],
   medidaModo: 'estandar',
   anchoCm: '',
   enviar: [true, true, true],
@@ -53,6 +76,18 @@ export const defaultMeta = (): MuestraMeta => ({
   usoIa: 'ninguna',
   resultado: null,
 });
+
+/** Completa un borrador guardado con lo que falte (y pasa `material` a `materiales`). */
+export function normalizeMeta(raw: Partial<MuestraMeta> | undefined): MuestraMeta {
+  const meta = { ...defaultMeta(), ...raw };
+  if (!Array.isArray(raw?.materiales)) {
+    meta.materiales =
+      raw?.material === 'cuero' ? ['cuero'] : raw?.material === 'madera' ? ['madera'] : ['cuero', 'madera'];
+  }
+  if (!Array.isArray(meta.productos)) meta.productos = [];
+  delete meta.material;
+  return meta;
+}
 
 const DB_NAME = 'alcohn-muestras';
 const STORE = 'muestras';
@@ -90,7 +125,7 @@ export async function listMuestras(): Promise<MuestraRecord[]> {
   try {
     const all = await tx<MuestraRecord[]>('readonly', (s) => s.getAll() as IDBRequest<MuestraRecord[]>);
     return all
-      .map((r) => ({ ...r, meta: { ...defaultMeta(), ...r.meta } }))
+      .map((r) => ({ ...r, meta: normalizeMeta(r.meta) }))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   } catch {
     return [];

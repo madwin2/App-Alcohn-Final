@@ -40,7 +40,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils/cn';
 import { mm } from '@/lib/fresa/textos';
 import { MIN_BLACK_WIDTH_MM } from '@/lib/fresa/config';
-import { inkBox, mmToDocPx, type ImageCheckResult } from '@/lib/fresa/raster/checkImage';
+import { inkBox, machinedCoverage, mmToDocPx, type ImageCheckResult } from '@/lib/fresa/raster/checkImage';
 import { CHEQUEO_REEMPLAZADO, dropImageChecks, requestImageCheck } from '@/lib/fresa/raster/imageCheckClient';
 import { fetchPreciosResolverInputForCotizacion } from '@/lib/supabase/services/preciosPro.service';
 import type { PreciosResolverInput } from '@/lib/precios/resolverPrecioSello';
@@ -50,7 +50,7 @@ import { fileToAiApiDataUrl } from '../mockupPageShared';
 import { InkDoc, coverageFromImage, loadImageFromBlob, type Placement } from './inkDoc';
 import { MuestraCanvas, type MuestraCanvasHandle, type Tool } from './MuestraCanvas';
 import { MuestraPanel, type MedidaCheck } from './MuestraPanel';
-import { generarMuestra, ladoLargoMm, medidasDeMuestra, precioDe } from './generarMuestra';
+import { coverageToPngBlob, generarMuestra, ladoLargoMm, medidasDeMuestra, precioDe } from './generarMuestra';
 import {
   defaultMeta,
   deleteMuestra,
@@ -77,7 +77,6 @@ interface Tab {
   busy: string | null;
   /** Qué está haciendo: leer la imagen, la IA o generar la muestra. */
   busyKind: 'leer' | 'ia' | 'generar' | null;
-  previews: { cuero: string | null; madera: string | null } | null;
 }
 
 interface CheckEntry {
@@ -100,7 +99,6 @@ function emptyTab(): Tab {
     meta: defaultMeta(),
     busy: null,
     busyKind: null,
-    previews: null,
   };
 }
 
@@ -226,7 +224,6 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   /** Desde qué lado largo (mm) el dibujo sale sin graves, por pestaña y versión. */
   const [minLado, setMinLado] = useState<Record<string, { version: number; mm: number | null; running: boolean }>>({});
   const [precios, setPrecios] = useState<PreciosResolverInput | null>(null);
-  const [confirmGraves, setConfirmGraves] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   /** Re-render cuando cambia la tinta o la selección del documento activo. */
   const [docState, setDocState] = useState({ version: 0, hasSel: false, canUndo: false, canRedo: false });
@@ -292,7 +289,6 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
             meta: rec.meta,
             busy: null,
             busyKind: null,
-            previews: null,
           });
         } catch {
           void deleteMuestra(rec.id);
@@ -435,7 +431,6 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   const activeCheck = tabChecks[activeMedida]?.result ?? null;
 
   useEffect(() => setHighlight(null), [activeId, activeMedida]);
-  useEffect(() => setConfirmGraves(false), [activeId, docState.version, tab?.meta.enviar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickGroup = useCallback(
     (gid: string | null) => {
@@ -465,7 +460,6 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
           originalName: name || 'logo.png',
           busy: null,
           busyKind: null,
-          previews: null,
           meta: { ...t.meta, ...meta, resultado: null, usoIa: 'ninguna' },
         }));
         persist(id);
@@ -513,7 +507,8 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
             openFile(file, file.name, {
               nombre: row.nombre_muestra ?? '',
               whatsapp: resolveMockupWhatsapp(row) ?? '',
-              material: row.material === 'cuero' || row.material === 'madera' ? row.material : 'ambos',
+              materiales:
+                row.material === 'cuero' ? ['cuero'] : row.material === 'madera' ? ['madera'] : ['cuero', 'madera'],
             });
           } catch (e) {
             toast({ title: 'No se pudo abrir', description: e instanceof Error ? e.message : '', variant: 'destructive' });
@@ -618,47 +613,60 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   const generar = useCallback(async () => {
     if (!tab?.doc || !tab.original) return;
     const id = tab.id;
-    const graves = medidas.some((_, i) => tab.meta.enviar[i] !== false && (tabChecks[i]?.result?.counts.alta ?? 0) > 0);
-    if (graves && !confirmGraves) {
-      setConfirmGraves(true);
+    const d = tab.doc;
+    if (d.floating) d.commitFloating();
+    const chk = tabChecks[activeMedida];
+    const medidaMuestra = medidas[activeMedida];
+    if (!medidaMuestra || !chk?.result || chk.pending) {
+      toast({ title: 'Esperá un segundo', description: 'Está terminando el chequeo de fresa a esa medida.' });
       return;
     }
-    setConfirmGraves(false);
+    if (tab.meta.materiales.length + tab.meta.productos.length === 0) {
+      toast({ title: 'Elegí al menos un material o producto', variant: 'destructive' });
+      return;
+    }
     updateTab(id, { busy: 'Preparando…', busyKind: 'generar' });
     try {
-      const dibujo = await tab.doc.toPngBlob('white');
+      const dibujo = await d.toPngBlob('white');
+      // Lo que la fresa no saca a esta medida queda rellenado: la muestra es como sale.
+      const comoSale = await coverageToPngBlob(machinedCoverage(d.cov, d.width, d.height, chk.result), d.width, d.height);
       const out = await generarMuestra({
         meta: tab.meta,
         original: tab.original,
         originalName: tab.originalName,
         dibujo,
+        comoSale,
+        medidaMuestra,
         medidas,
         precios,
         fresa: medidas.map((m, i) => ({
           label: m.label,
           graves: tabChecks[i]?.result?.counts.alta ?? -1,
           seNota: tabChecks[i]?.result?.counts.media ?? -1,
+          rellenoPct: tabChecks[i]?.result ? Math.round(tabChecks[i].result!.rellenoPct.total * 10) / 10 : null,
         })),
         onPaso: (texto) => updateTab(id, { busy: texto }),
       });
-      updateTab(id, (t) => ({ previews: out.previews, meta: { ...t.meta, nombre: out.nombre || t.meta.nombre, resultado: out.resultado } }));
+      updateTab(id, (t) => ({ meta: { ...t.meta, nombre: out.nombre || t.meta.nombre, resultado: out.resultado } }));
       persist(id);
       onHistoryRefresh();
       toast({
-        title: 'Muestra lista',
-        description:
-          out.resultado.whatsappAviso === 'enviado'
+        title: out.fallidas.length ? 'Muestra lista, con faltantes' : 'Muestra lista',
+        description: out.fallidas.length
+          ? `No se pudo armar: ${out.fallidas.join(' · ')}`
+          : out.resultado.whatsappAviso === 'enviado'
             ? 'Se le mandó al cliente por WhatsApp con las medidas y precios.'
             : out.resultado.whatsappAviso === 'error'
               ? 'Se guardó, pero no se pudo mandar por WhatsApp.'
               : 'Se guardó en el historial.',
+        variant: out.fallidas.length ? 'destructive' : undefined,
       });
     } catch (e) {
       toast({ title: 'No se pudo generar', description: e instanceof Error ? e.message : '', variant: 'destructive' });
     } finally {
       updateTab(id, { busy: null, busyKind: null });
     }
-  }, [confirmGraves, medidas, onHistoryRefresh, persist, precios, tab, tabChecks, toast, updateTab]);
+  }, [activeMedida, medidas, onHistoryRefresh, persist, precios, tab, tabChecks, toast, updateTab]);
 
   // ------------------------------------------------------------------ teclado
 
@@ -952,10 +960,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
               highlightGroupId={highlight}
               onPickGroup={(gid) => pickGroup(gid)}
               generating={generating}
-              confirmGraves={confirmGraves}
               onGenerar={() => void generar()}
-              onCancelConfirm={() => setConfirmGraves(false)}
-              previews={tab.previews ?? (tab.meta.resultado ? { cuero: null, madera: null } : null)}
               onNueva={() => addTab()}
               disabled={!doc || Boolean(busy)}
             />

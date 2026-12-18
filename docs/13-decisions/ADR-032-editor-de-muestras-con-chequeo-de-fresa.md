@@ -14,7 +14,7 @@ Los vendedores hacen las muestras en **Photoshop**, no en el Generador de Mockup
 - El editor trae el **chequeo de fresa por píxeles**, el mismo criterio que el de vectores (`analyzeBlackRegion`) llevado a una grilla (`src/lib/fresa/raster/`): apertura del blanco con un círculo del espacio mínimo (0,45 mm con repaso), ojos por el círculo más grande que entra, y la misma clasificación (esquina, ángulo, letras que se pegan con largo de contacto, rincón). Corre en un Web Worker a cada una de las tres medidas y se actualiza solo al editar.
 - La imagen se lleva a una grilla de trabajo de 0,02 mm por píxel (máx. 2400 px), así el chequeo no depende del tamaño del archivo. Si la imagen tiene menos de ~0,075 mm por píxel a esa medida, avisa que es aproximado.
 - Cada medida muestra precio y resultado («sale bien» / graves / se nota) y la app busca **desde qué lado largo sale sin graves**.
-- «Generar mockup» sube el original y el **dibujo del editor como optimizado** (negro sobre blanco), cotiza, arma los mockups y los deja en el historial. El aviso por WhatsApp (`mockups_listos`) quedó **apagado** a pedido de Julián hasta armarlo con la API de Meta ([Q-MOCK-004](../14-open-questions/comercial-web.md#q-mock-004)). No hay paso de aprobación aparte: el editor es la aprobación. Si quedan graves en una medida que se manda, pide confirmar («Generar igual»), no bloquea ([Q-MOCK-003](../14-open-questions/comercial-web.md#q-mock-003)).
+- «Generar mockup» sube el original y el **dibujo del editor como optimizado** (negro sobre blanco), cotiza, arma los mockups y los deja en el historial. El aviso por WhatsApp (`mockups_listos`) quedó **apagado** a pedido de Julián hasta armarlo con la API de Meta ([Q-MOCK-004](../14-open-questions/comercial-web.md#q-mock-004)). No hay paso de aprobación aparte: el editor es la aprobación. Con graves se genera igual, con lo que no sale rellenado (ver la actualización abajo).
 - El resultado del chequeo por medida se guarda en `mockup_solicitudes.validacion.chequeo_fresa` (sin migración: es un JSON que ya existía).
 - «Afinar» no afina trazos finos (de menos de ~0,4 mm, `MIN_BLACK_WIDTH_MM`) que están lejos de una parte gruesa, igual que la corrección de vectores.
 
@@ -37,3 +37,11 @@ Los vendedores hacen las muestras en **Photoshop**, no en el Generador de Mockup
 - La solicitud se crea recién al generar (antes se creaba al analizar). Ya no se usa `validateLogoForMockup` ni el estado `pendiente_aprobacion` desde la app.
 - Clic derecho en el historial: **Abrir en el editor** (carga el optimizado como una muestra nueva).
 - Si la muestra ya sale bien a la medida que se vende, el vector que llega a Vectorización debería necesitar mucho menos retoque. Medirlo con el registro de ediciones ([ADR-028](ADR-028-registro-de-ediciones-de-vectores.md)).
+
+## Actualización (2026-12-18, pedido de Julián)
+
+- Las imágenes salen del **generador de muestras de la web** (escenas, texturas y productos; repo «Alcohn Web») por el puente `api/mockup-web.js`, no del generador viejo del navegador. Más materiales (12) y muestras **en productos** (27).
+- Con problemas de fresa **se genera igual, rellenado**: el dibujo se manda «como sale» a la medida elegida (lo que la fresa no alcanza queda negro). Cierra [Q-MOCK-003](../14-open-questions/comercial-web.md#q-mock-003).
+- El chequeo muestra **«se rellena X %»** por medida (baja al agrandar). El conteo de lugares subía con la medida porque a medida chica los detalles se juntan en pocas manchas grandes; se reportó como error.
+- En el lienzo, solo la pintura roja/naranja (sin círculos ni números).
+

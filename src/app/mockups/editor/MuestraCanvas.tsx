@@ -147,7 +147,7 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
     if (p.showProblems && r) {
       const k = r.workMmPerPx / r.docMmPerPx;
       ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = 0.8;
+      ctx.globalAlpha = 0.9;
       ctx.drawImage(overlayCanvas(r), r.originX, r.originY, r.workWidth * k, r.workHeight * k);
       ctx.globalAlpha = 1;
     }
@@ -181,39 +181,20 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
     }
     ctx.restore();
 
-    // Marcadores de los lugares (en pantalla, para verlos aunque sean chiquitos).
-    if (p.showProblems && r) {
-      r.groups.forEach((g, idx) => {
-        const a = mmToDocPx(r, { x: g.bounds.minX, y: g.bounds.minY });
-        const b = mmToDocPx(r, { x: g.bounds.maxX, y: g.bounds.maxY });
-        const cx = ((a.x + b.x) / 2) * v.scale + v.tx;
-        const cy = ((a.y + b.y) / 2) * v.scale + v.ty;
-        const rad = Math.max(11, (Math.hypot(b.x - a.x, b.y - a.y) / 2) * v.scale + 6);
-        const hl = p.highlightGroupId === g.id;
-        ctx.beginPath();
-        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-        ctx.lineWidth = hl ? 3 : 1.75;
-        ctx.strokeStyle = SEVERITY_FILL[g.severity];
-        if (hl) {
-          ctx.fillStyle = `${SEVERITY_FILL[g.severity]}26`;
-          ctx.fill();
-        }
-        ctx.stroke();
-        // Número del lugar, igual que en la lista.
-        const label = String(idx + 1);
-        ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-        const tw = ctx.measureText(label).width;
-        const lx = cx + rad * 0.72;
-        const ly = cy - rad * 0.72;
-        ctx.fillStyle = SEVERITY_FILL[g.severity];
-        ctx.beginPath();
-        ctx.arc(lx, ly, Math.max(8, tw / 2 + 4), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, lx, ly + 0.5);
-      });
+    // Solo el lugar elegido en la lista lleva un recuadro, para encontrarlo; el resto es la pintura.
+    const hlGroup = p.showProblems && r && p.highlightGroupId ? r.groups.find((g) => g.id === p.highlightGroupId) : undefined;
+    if (r && hlGroup) {
+      const a = mmToDocPx(r, { x: hlGroup.bounds.minX, y: hlGroup.bounds.minY });
+      const b = mmToDocPx(r, { x: hlGroup.bounds.maxX, y: hlGroup.bounds.maxY });
+      const x0 = a.x * v.scale + v.tx - 6;
+      const y0 = a.y * v.scale + v.ty - 6;
+      const x1 = b.x * v.scale + v.tx + 6;
+      const y1 = b.y * v.scale + v.ty + 6;
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = SEVERITY_FILL[hlGroup.severity];
+      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.setLineDash([]);
     }
 
     // Cursor del pincel.
@@ -354,10 +335,8 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
     for (const g of r.groups) {
       const a = mmToDocPx(r, { x: g.bounds.minX, y: g.bounds.minY });
       const b = mmToDocPx(r, { x: g.bounds.maxX, y: g.bounds.maxY });
-      const cx = ((a.x + b.x) / 2) * v.scale + v.tx;
-      const cy = ((a.y + b.y) / 2) * v.scale + v.ty;
-      const rad = Math.max(11, (Math.hypot(b.x - a.x, b.y - a.y) / 2) * v.scale + 6);
-      if (Math.hypot(sx - cx, sy - cy) <= rad) return g.id;
+      // Clic sobre lo pintado (o muy cerca) elige ese lugar.
+      if (sx >= a.x * v.scale + v.tx - 6 && sx <= b.x * v.scale + v.tx + 6 && sy >= a.y * v.scale + v.ty - 6 && sy <= b.y * v.scale + v.ty + 6) return g.id;
     }
     return null;
   };
