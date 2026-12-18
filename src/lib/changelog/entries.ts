@@ -1716,6 +1716,11 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
         icon: Wand2,
       },
       {
+        heading: 'La 0,2 toma la palabra entera',
+        body: 'Si una letra de una palabra lleva la pasada fina, la llevan todas, también en nombres grandes sobre un texto chico (como «DECOREP» sobre «MUEBLES»): ya no quedan letras sueltas sin la 0,2.',
+        icon: Layers,
+      },
+      {
         heading: 'Repaso completo por defecto',
         body: 'En la Mesa de Programas, cada sello arranca con «Repaso completo» de la 0,2. Si el chequeo ve que alcanza con menos, te lo sugiere abajo de las opciones. En Asignar fotos ya no aparecen las pruebas internas.',
         icon: ImageIcon,
