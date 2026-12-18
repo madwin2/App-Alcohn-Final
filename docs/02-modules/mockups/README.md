@@ -31,7 +31,7 @@ stateDiagram-v2
   completado --> [*]: queda en el historial (envío por WhatsApp apagado, Q-MOCK-004)
 ```
 
-1. **No se bloquea por graves** (decisión de Julián, [Q-MOCK-003](../../14-open-questions/comercial-web.md#q-mock-003)): las imágenes se arman con el dibujo **«como sale»** a la medida marcada en la lista (`machinedCoverage`: lo que la fresa no saca queda negro), así el cliente ve lo que va a recibir.
+1. **No se bloquea por graves** (decisión de Julián, [Q-MOCK-003](../../14-open-questions/comercial-web.md#q-mock-003)): las imágenes se arman con el dibujo **«como sale»** a la medida marcada en la lista (`machinedCoverage`: los lugares **graves** quedan negros; lo que «se nota» y los rincones chicos quedan como están dibujados, decisión de Julián 2026-12-18: lo naranja es solo aviso).
 2. INSERT `mockup_solicitudes` (`estado='procesando'`, `omitir_analisis=true`, `creado_por`).
 3. Sube el original (`original.<ext>`) y el **dibujo del editor** como `optimizado.png` (negro sobre blanco) al bucket `foto`. Nombre sugerido por IA si está vacío.
 4. Medición del trazo (`logo_trazo_*`) y `medidas_cotizacion_json` con las medidas tildadas. `validacion` guarda `editor: true`, `uso_ia` y `chequeo_fresa` (graves / se nota por medida; −1 si no estaba listo).

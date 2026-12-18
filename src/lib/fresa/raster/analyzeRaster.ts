@@ -402,9 +402,16 @@ export function analyzeRaster(input: RasterCheckInput): RasterCheckResult {
 
     const markSeverity = kind === 'paso_angosto' && mark ? gapSeverity(ml, mark.gapMm, mark.contactMm, mark.pieceHeight) : undefined;
     if (markSeverity === null) continue;
+    // Rendija cerrada (no es un ojo, es larga): se juzga por su ancho, como un espacio
+    // entre letras. Así una rendija al límite de la fresa no salta de «nada» a grave por
+    // un píxel del borde, y queda igual que la misma forma abierta (Arte en Cuero, 2026-12-18).
+    const slotMm = 2 * reachR * s;
+    const slotSeverity: ZoneSeverity | undefined =
+      kind === 'hueco_cerrado' ? (slotMm >= ml.gapGraveMm ? 'media' : 'alta') : undefined;
     const severity: ZoneSeverity =
       markSeverity ??
-      (kind === 'hueco_cerrado' || kind === 'paso_angosto'
+      slotSeverity ??
+      (kind === 'paso_angosto'
         ? 'alta'
         : reachDepth < options.lostDetailDepthMm && areaMm2 >= options.notableCornerAreaMm2
           ? 'media'

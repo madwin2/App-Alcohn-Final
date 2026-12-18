@@ -59,14 +59,14 @@ function FresaBadge({ check, idle }: { check: MedidaCheck | undefined; idle: boo
   const r = check.result;
   if (!r) return <span className="text-[10px] text-muted-foreground">—</span>;
   const { alta, media } = r.counts;
-  const pct = r.rellenoPct.alta + r.rellenoPct.media;
+  const pct = r.rellenoPct.alta;
   return (
     <span
       className={cn('inline-flex items-center gap-1 text-[10px] tabular-nums', check.pending && 'opacity-60')}
       title={
         alta === 0 && media === 0
           ? 'La fresa pasa por todos lados'
-          : `${alta} lugar${alta === 1 ? '' : 'es'} grave${alta === 1 ? '' : 's'}, ${media} que se nota${media === 1 ? '' : 'n'}. El % es la parte del dibujo que se rellena (baja al agrandar).`
+          : `${alta} lugar${alta === 1 ? '' : 'es'} grave${alta === 1 ? '' : 's'}, ${media} que se nota${media === 1 ? '' : 'n'}. El % es la parte del dibujo que se rellena por lo grave (baja al agrandar); lo naranja en la muestra sale como está.`
       }
     >
       {alta === 0 && media === 0 ? (
@@ -75,9 +75,13 @@ function FresaBadge({ check, idle }: { check: MedidaCheck | undefined; idle: boo
           <span className="text-emerald-300">sale bien</span>
         </>
       ) : (
-        <span className={cn('font-semibold', alta > 0 ? 'text-rose-400' : 'text-amber-300')}>
-          se rellena {pct < 0.1 ? '<0,1' : mm(pct, pct < 10 ? 1 : 0)} %
-        </span>
+        alta > 0 ? (
+          <span className="font-semibold text-rose-400">se rellena {pct < 0.1 ? '<0,1' : mm(pct, pct < 10 ? 1 : 0)} %</span>
+        ) : (
+          <span className="font-semibold text-amber-300">
+            {media} detalle{media === 1 ? '' : 's'} fino{media === 1 ? '' : 's'}
+          </span>
+        )
       )}
     </span>
   );
@@ -255,7 +259,7 @@ export function MuestraPanel(props: Props) {
               </span>
             ) : props.minLado.mm == null ? null : !Number.isFinite(props.minLado.mm) ? (
               <span className="text-rose-300">
-                Ni a 15 cm sale sin graves. Corregilo, o generá igual: en la muestra lo pintado sale rellenado.
+                Ni a 15 cm sale sin graves. Corregilo, o generá igual: en la muestra lo rojo sale rellenado.
               </span>
             ) : (
               <>
@@ -274,7 +278,7 @@ export function MuestraPanel(props: Props) {
             {activeCheck?.pending ? <Loader2 className="ml-1.5 inline h-3 w-3 animate-spin text-muted-foreground" aria-hidden /> : null}
           </p>
           <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
-            Pintado: lo que la fresa no saca (rojo grave, naranja se nota). En la muestra sale rellenado. Con repaso: espacios desde{' '}
+            Pintado: lo que la fresa no saca. Rojo: grave, hay que corregirlo (en la muestra sale rellenado). Naranja: detalle fino, se nota pero se lee (en la muestra sale como está). Con repaso: espacios desde{' '}
             {mm(FRESA_FINA.markLimits!.gapOkMm)} mm, ojos desde {mm(FRESA_FINA.markLimits!.eyeOkMm)} mm.
           </p>
           {r?.lowResolution ? (
@@ -343,8 +347,10 @@ export function MuestraPanel(props: Props) {
       <div className="shrink-0 space-y-1.5">
         {r && (r.counts.alta > 0 || r.counts.media > 0) && !props.generating ? (
           <p className="px-1 text-[10px] leading-snug text-muted-foreground">
-            A {medidas[active]?.label} la fresa no saca el {mm(r.rellenoPct.alta + r.rellenoPct.media, 1)} % del dibujo: en la muestra
-            se ve rellenado, como va a quedar el sello.
+            {r.counts.alta > 0
+              ? `A ${medidas[active]?.label} lo rojo (${mm(r.rellenoPct.alta, 1)} % del dibujo) sale rellenado en la muestra, como va a quedar el sello. `
+              : ''}
+            {r.counts.media > 0 ? 'Lo naranja es solo aviso: en la muestra sale como está.' : ''}
           </p>
         ) : null}
         {props.generating ? (

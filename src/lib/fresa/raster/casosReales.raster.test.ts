@@ -4,7 +4,8 @@
  * logo rasterizado, tiene que encontrar casi los mismos lugares graves y «se nota»
  * que el chequeo de vectores, a varias medidas. Diferencia tolerada: 2 lugares
  * o 15 % (casos al límite por la grilla: una unión finísima que la imagen no
- * dibuja, un rincón justo en el corte de profundidad).
+ * dibuja, un rincón justo en el corte de profundidad). Las rendijas cerradas de
+ * 0,35–0,45 mm en píxeles son «se nota» (en vectores, graves).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -82,8 +83,12 @@ describe('chequeo por píxeles contra vectores en logos reales', () => {
         console.info(
           `${name} @ ${largoMm} mm: vectores ${c(vec, 'alta')} graves / ${c(vec, 'media')} se nota · píxeles ${c(ras, 'alta')} / ${c(ras, 'media')}`,
         );
-        expect(Math.abs(c(ras, 'alta') - c(vec, 'alta'))).toBeLessThanOrEqual(Math.max(2, 0.15 * c(vec, 'alta')));
-        expect(Math.abs(c(ras, 'media') - c(vec, 'media'))).toBeLessThanOrEqual(Math.max(2, 0.15 * c(vec, 'media')));
+        // Las rendijas cerradas de 0,35–0,45 mm son «se nota» en píxeles y graves en
+        // vectores (a propósito, ADR-032): pueden pasar de grave a «se nota», no al revés.
+        const tol = (n: number) => Math.max(2, 0.15 * n);
+        expect(c(ras, 'alta') - c(vec, 'alta')).toBeLessThanOrEqual(tol(c(vec, 'alta')));
+        const total = (g: Array<{ severity: string }>) => c(g, 'alta') + c(g, 'media');
+        expect(Math.abs(total(ras) - total(vec))).toBeLessThanOrEqual(tol(total(vec)));
       }
     }, 120_000);
   }

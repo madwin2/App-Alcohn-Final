@@ -1740,6 +1740,24 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 97,
+    date: '2026-12-18',
+    title: 'En la muestra solo se rellena lo rojo',
+    version: '2.14',
+    slides: [
+      {
+        heading: 'Lo naranja es solo aviso',
+        body: 'Lo rojo (grave) hay que corregirlo: si no, en la muestra sale rellenado como va a quedar el sello. Lo naranja (detalle fino) se marca para que lo veas, pero en la muestra sale como está dibujado.',
+        icon: ScanSearch,
+      },
+      {
+        heading: 'Menos rojo de mentira',
+        body: 'Las líneas finas y borrosas del logo ya no se marcan como problemas graves (antes se leían cortadas en pedacitos), y una rendija al límite de la fresa sale en naranja, no en rojo.',
+        icon: Wand2,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

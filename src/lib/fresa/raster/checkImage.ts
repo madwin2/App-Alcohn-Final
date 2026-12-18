@@ -93,6 +93,49 @@ export interface ImageCheckResult {
   durationMs: number;
 }
 
+/** Gris que cuenta como tinta si está pegado a algo negro (≈ 31 %). */
+export const LINE_THRESHOLD = 80;
+
+/**
+ * Tinta = cobertura ≥ 50 % y además el gris de ≥ 31 % pegado a eso (umbral con
+ * histéresis). Una línea fina y borrosa del original (≈ 50 % de gris) si no queda
+ * cortada en pedacitos con espacios de 0,05–0,1 mm entre ellos, que el chequeo
+ * marca como «letras que se pegan» aunque en el dibujo se vea una sola línea
+ * (Arte en Cuero, 2026-12-18); y una cola que se desvanece queda pegada a su
+ * dibujo en vez de en puntitos sueltos. Un espacio blanco de verdad entre dos
+ * negros tiene el centro casi blanco: no se cierra. El borde de lo negro corre
+ * a lo sumo medio píxel.
+ */
+export function inkFromCoverage(val: Float32Array, w: number, h: number): Uint8Array {
+  const ink = new Uint8Array(w * h);
+  const stack: number[] = [];
+  for (let i = 0; i < val.length; i++) {
+    if (val[i] >= INK_THRESHOLD) {
+      ink[i] = 1;
+      stack.push(i);
+    }
+  }
+  while (stack.length) {
+    const i = stack.pop()!;
+    const x = i % w;
+    const y = (i - x) / w;
+    for (let dy = -1; dy <= 1; dy++) {
+      const yy = y + dy;
+      if (yy < 0 || yy >= h) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx;
+        if (xx < 0 || xx >= w) continue;
+        const j = yy * w + xx;
+        if (!ink[j] && val[j] >= LINE_THRESHOLD) {
+          ink[j] = 1;
+          stack.push(j);
+        }
+      }
+    }
+  }
+  return ink;
+}
+
 /** Muestra bilineal de la cobertura en coordenadas continuas del documento (centros en .5). */
 function sample(cov: Uint8Array, width: number, height: number, x: number, y: number): number {
   const fx = x - 0.5;
@@ -128,8 +171,7 @@ export function checkImage(req: ImageCheckRequest): ImageCheckResult | null {
   const workHeight = Math.max(1, Math.ceil(spanH / k));
   // Al bajar resolución se promedian varias muestras; al subirla, una bilineal.
   const n = Math.max(1, Math.ceil(k));
-  const ink = new Uint8Array(workWidth * workHeight);
-  const limit = INK_THRESHOLD * n * n;
+  const val = new Float32Array(workWidth * workHeight);
   for (let wy = 0; wy < workHeight; wy++) {
     for (let wx = 0; wx < workWidth; wx++) {
       let sum = 0;
@@ -140,9 +182,10 @@ export function checkImage(req: ImageCheckRequest): ImageCheckResult | null {
           sum += sample(req.cov, req.width, req.height, x, y);
         }
       }
-      ink[wy * workWidth + wx] = sum >= limit ? 1 : 0;
+      val[wy * workWidth + wx] = sum / (n * n);
     }
   }
+  const ink = inkFromCoverage(val, workWidth, workHeight);
 
   const res = analyzeRaster({ ink, width: workWidth, height: workHeight, mmPerPx: workMmPerPx, profile: FRESA_FINA });
   const groups = groupZones(res.zones).filter((g) => g.severity !== 'baja');
@@ -186,14 +229,17 @@ export function mmToDocPx(r: Pick<ImageCheckResult, 'docMmPerPx' | 'originX' | '
 }
 
 /**
- * Cobertura del documento «como sale»: lo que la fresa no saca queda negro.
+ * Cobertura del documento para la muestra: los lugares **graves** (rojo) quedan
+ * negros, como los deja la fresa. Lo que «se nota» (naranja) y los rincones
+ * chicos quedan como están dibujados: se marcan en el editor pero en la muestra
+ * no hace falta mostrarlos (decisión de Julián, 2026-12-18).
  * Se pinta a la resolución del documento con la grilla de trabajo más cercana.
  */
 export function machinedCoverage(
   cov: Uint8Array,
   width: number,
   height: number,
-  r: Pick<ImageCheckResult, 'docMmPerPx' | 'workMmPerPx' | 'originX' | 'originY' | 'workWidth' | 'workHeight' | 'unreached'>,
+  r: Pick<ImageCheckResult, 'docMmPerPx' | 'workMmPerPx' | 'originX' | 'originY' | 'workWidth' | 'workHeight' | 'overlay'>,
 ): Uint8Array {
   const out = new Uint8Array(cov);
   const k = r.workMmPerPx / r.docMmPerPx;
@@ -207,7 +253,7 @@ export function machinedCoverage(
     for (let x = x0; x < x1; x++) {
       const wx = Math.floor((x + 0.5 - r.originX) / k);
       if (wx < 0 || wx >= r.workWidth) continue;
-      if (r.unreached[wy * r.workWidth + wx]) out[y * width + x] = 255;
+      if (r.overlay[wy * r.workWidth + wx] === 2) out[y * width + x] = 255;
     }
   }
   return out;
