@@ -51,3 +51,9 @@ Los vendedores hacen las muestras en **Photoshop**, no en el Generador de Mockup
 - La muestra se ve **en grande en el centro** («Ver muestra») y se arma **en vivo**: cada cambio vuelve a pedir las imágenes (con caché) y en productos se ve al instante la foto con el logo superpuesto, como en la web. «Guardar» reusa esas imágenes y sube todo en paralelo: antes tardaba porque armaba las imágenes de a tres después de crear la solicitud y de esperar el nombre de la IA.
 - En la muestra se rellena **solo lo grave** (rojo). Lo naranja («se nota») se marca en el editor pero sale como está dibujado: son detalles que se hacen igual y no hace falta mostrarlos rellenados (Julián, caso «Arte en Cuero»). La medida muestra «se rellena X %» solo por lo grave, o «N detalles finos» si solo hay naranja.
 - Líneas finas grises del original: se leen enteras (umbral con histéresis) y no en pedacitos que el chequeo marcaba como graves. Las rendijas cerradas de 0,35–0,45 mm son «se nota», no graves (en el chequeo de vectores no cambió).
+
+## Actualización 3 (2026-12-18, pedido de Julián): capas y versiones
+
+- **Capas**: texto, formas y pluma quedan como vector editable encima del dibujo (antes se pasaban a píxeles al aplicar). Se puede pasar una capa al dibujo cuando hace falta retocarla con pincel.
+- **Versiones**: cada «Guardar» crea una versión nueva de la misma muestra con el proyecto editable; nunca se pisa ni se borra la de otro. Pensado para que un compañero retome la muestra de otro cuando el cliente pide un cambio. Se guarda en `validacion` (jsonb) y en el bucket `foto`: no hizo falta cambiar la base.
+

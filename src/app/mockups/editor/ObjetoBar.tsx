@@ -21,7 +21,12 @@ interface Props {
   onCancelar: () => void;
   /** La fuente terminó de cargar: hay que volver a dibujar. */
   onFuenteLista: () => void;
+  /** Píxeles por mm a la medida marcada (las capas guardan los suyos). */
+  pxPerMm: number;
 }
+
+/** Campos en mm: se muestran a la medida marcada aunque la capa se haya hecho a otra. */
+const MM_FIELDS = ['altoMm', 'espacioMm', 'radioMm', 'trazoMm', 'esquinaMm'] as const;
 
 const field = 'h-7 rounded-md border border-white/10 bg-black/40 px-1.5 text-xs text-foreground outline-none focus:border-white/30';
 
@@ -76,9 +81,18 @@ export function ObjetoBar(props: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Lo que se muestra: el objeto que se arma, o lo que van a tener los próximos.
-  const cur = (objeto?.kind === kind ? objeto : defaults[kind]) as Objeto | (ObjetoDefaults[ObjetoKind] & { kind: ObjetoKind });
+  const propio = objeto?.kind === kind ? objeto : null;
+  const f = propio?.ppm && props.pxPerMm > 0 ? propio.ppm / props.pxPerMm : 1;
+  const escalar = <T extends Record<string, unknown>>(o: T, k: number): T => {
+    const out: Record<string, unknown> = { ...o };
+    for (const key of MM_FIELDS) if (typeof out[key] === 'number') out[key] = (out[key] as number) * k;
+    return out as T;
+  };
+  const cur = (propio ? escalar(propio as unknown as Record<string, unknown>, f) : defaults[kind]) as unknown as
+    | Objeto
+    | (ObjetoDefaults[ObjetoKind] & { kind: ObjetoKind });
   const set = (patch: Partial<TextoObj> | Partial<FormaObj> | Partial<PlumaObj>) => {
-    if (objeto?.kind === kind) props.onObjeto({ ...objeto, ...patch } as Objeto);
+    if (propio) props.onObjeto({ ...propio, ...escalar(patch as Record<string, unknown>, 1 / f) } as Objeto);
     // Lo elegido queda para los próximos (salvo posición y texto).
     const { x: _x, y: _y, text: _t, x0: _a, y0: _b, x1: _c, y1: _d, puntos: _p, cerrado: _e, ...rest } = patch as Record<string, unknown>;
     props.onDefaults({ ...defaults, [kind]: { ...defaults[kind], ...rest } });
@@ -112,8 +126,12 @@ export function ObjetoBar(props: Props) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
+                e.currentTarget.blur();
                 props.onAplicar();
-              } else if (e.key === 'Escape') props.onCancelar();
+              } else if (e.key === 'Escape') {
+                e.currentTarget.blur();
+                props.onAplicar();
+              }
             }}
             title="Enter: aplicar · Shift+Enter: otra línea"
           />
@@ -248,17 +266,17 @@ export function ObjetoBar(props: Props) {
           disabled={!objeto}
           onClick={props.onAplicar}
           className="flex items-center gap-1 rounded-md bg-foreground px-2 py-1 text-[11px] font-medium text-background disabled:opacity-40"
-          title="Pasarlo al dibujo (Enter)"
+          title="Listo (Enter). Queda como capa: la podés volver a tocar desde Capas."
         >
           <Check className="h-3 w-3" aria-hidden />
-          Aplicar
+          Listo
         </button>
         <button
           type="button"
           disabled={!objeto}
           onClick={props.onCancelar}
           className="flex items-center gap-1 rounded-md bg-black/40 px-2 py-1 text-[11px] text-muted-foreground disabled:opacity-40"
-          title="Descartar (Esc)"
+          title="Borrar esta capa"
         >
           <X className="h-3 w-3" aria-hidden />
         </button>

@@ -12,6 +12,7 @@ import { mmToDocPx, type ImageCheckResult } from '@/lib/fresa/raster/checkImage'
 import type { InkDoc } from './inkDoc';
 import { pointInPolygon } from './inkOps';
 import { drawObjeto, moverObjeto, objetoHit, objetoVacio, plumaPath, type Objeto, type ObjetoKind } from './objetos';
+import type { Capa } from './capas';
 
 export type Tool = 'mover' | 'rect' | 'lazo' | 'pincel' | 'goma' | 'mano' | 'texto' | 'forma' | 'pluma';
 
@@ -39,7 +40,12 @@ interface Props {
   altHeld: boolean;
   /** Ver el original en colores (sin la tinta ni el chequeo). */
   vistaColor: boolean;
-  /** Texto, forma o trazado que se está armando (todavía no es tinta). */
+  /** Capas (vector) encima del dibujo. */
+  capas: Capa[];
+  /** Capa elegida (la que se edita, en azul). */
+  capaSel: string | null;
+  onSelectCapa: (id: string) => void;
+  /** Objeto de la capa elegida. */
   objeto: Objeto | null;
   /** Píxeles del documento por mm del sello a la medida marcada. */
   pxPerMm: number;
@@ -168,7 +174,14 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
       ctx.drawImage(overlayCanvas(r), r.originX, r.originY, r.workWidth * k, r.workHeight * k);
       ctx.globalAlpha = 1;
     }
-    // Objeto en armado: azul (pinta) o rojo (borra), encima de todo.
+    // Capas: las que no se editan, en negro (o blanco si borran), como van a quedar.
+    if (!color) {
+      for (const c of p.capas) {
+        if (!c.visible || c.id === p.capaSel) continue;
+        drawObjeto(ctx, c.objeto, p.pxPerMm, c.objeto.borrar ? PAPER : '#000');
+      }
+    }
+    // Capa elegida: azul (pinta) o rojo (borra), encima de todo.
     if (p.objeto) {
       ctx.globalAlpha = 0.85;
       drawObjeto(ctx, p.objeto, p.pxPerMm, p.objeto.borrar ? '#e11d48' : '#2563eb');
@@ -409,6 +422,18 @@ export const MuestraCanvas = forwardRef<MuestraCanvasHandle, Props>(function Mue
     const p = propsRef.current;
     const tol = 8 / view.current.scale;
     const o = p.objeto;
+    // Tocar otra capa del mismo tipo la elige (y se puede arrastrar).
+    const enCurso = o?.kind === 'pluma' && !o.cerrado;
+    const tocada = enCurso
+      ? undefined
+      : [...p.capas]
+          .reverse()
+          .find((c) => c.visible && c.id !== p.capaSel && c.objeto.kind === p.tool && objetoHit(c.objeto, pt, p.pxPerMm, tol, measure()));
+    if (tocada && !(o && o.kind === p.tool && objetoHit(o, pt, p.pxPerMm, tol, measure()))) {
+      p.onSelectCapa(tocada.id);
+      drag.current = { kind: 'objMove', last: pt, obj: tocada.objeto };
+      return;
+    }
     if (p.tool === 'pluma') {
       if (o?.kind === 'pluma' && !o.cerrado) {
         const i = o.puntos.findIndex((q) => Math.hypot(q.x - pt.x, q.y - pt.y) <= tol);

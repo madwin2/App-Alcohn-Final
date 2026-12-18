@@ -13,6 +13,7 @@ import {
   Eye,
   EyeOff,
   FilePlus2,
+  History,
   Palette,
   PenTool,
   Shapes,
@@ -49,10 +50,18 @@ import { inkBox, machinedCoverage, mmToDocPx, type ImageCheckResult } from '@/li
 import { CHEQUEO_REEMPLAZADO, dropImageChecks, requestImageCheck } from '@/lib/fresa/raster/imageCheckClient';
 import { fetchPreciosResolverInputForCotizacion } from '@/lib/supabase/services/preciosPro.service';
 import type { PreciosResolverInput } from '@/lib/precios/resolverPrecioSello';
-import { resolveMockupWhatsapp, type MockupSolicitudListRow } from '@/lib/supabase/services/mockupSolicitudes.service';
+import {
+  resolveMockupWhatsapp,
+  type MockupSolicitudListRow,
+  type MockupSolicitudRow,
+} from '@/lib/supabase/services/mockupSolicitudes.service';
+import { muestraIdDe, validacionDe, versionDe, type ProyectoMuestra } from './versiones';
+import { VersionesPanel } from './VersionesPanel';
 import { fetchMockupAssetAsFile, resolveMockupStorageRef } from '@/lib/utils/mockupStorage';
 import { fileToAiApiDataUrl } from '../mockupPageShared';
-import { InkDoc, coverageFromImage, loadImageFromBlob, type Placement } from './inkDoc';
+import { InkDoc, coverageFromImage, loadImageFromBlob, nextVersion, type Placement } from './inkDoc';
+import { componer, nuevaCapaId, type Capa } from './capas';
+import { CapasPanel } from './CapasPanel';
 import { MuestraCanvas, type MuestraCanvasHandle, type Tool } from './MuestraCanvas';
 import { MuestraPanel, type MedidaCheck } from './MuestraPanel';
 import { MuestraVista } from './MuestraVista';
@@ -61,13 +70,15 @@ import { ColoresPanel } from './ColoresPanel';
 import { coberturaDesdeColores, extraerColores, type ColorLogo } from './colores';
 import { aplicarMascara, DEFAULTS, objetoVacio, rasterizarObjeto, type Objeto, type ObjetoDefaults, type ObjetoKind } from './objetos';
 import { useMuestrasVivas, type ItemMuestra, type LogoMuestra } from './muestrasVivas';
-import { coverageToPngBlob, generarMuestra, ladoLargoMm, medidasDeMuestra, precioDe } from './generarMuestra';
+import { coberturaAPng, coverageToPngBlob, generarMuestra, ladoLargoMm, medidasDeMuestra, precioDe } from './generarMuestra';
 import {
   defaultMeta,
+  normalizeMeta,
   deleteMuestra,
   listMuestras,
   saveMuestra,
   type MuestraMeta,
+  type OrigenMuestra,
 } from './muestrasStore';
 
 const MAX_TABS = 8;
@@ -85,6 +96,10 @@ interface Tab {
   originalImg: HTMLImageElement | null;
   doc: InkDoc | null;
   meta: MuestraMeta;
+  /** Texto, formas y trazados como vector, encima del dibujo (de abajo hacia arriba). */
+  capas: Capa[];
+  /** Muestra guardada de la que viene: «Guardar» hace la versión siguiente. */
+  origen: OrigenMuestra | null;
   busy: string | null;
   /** Qué está haciendo: leer la imagen, la IA o generar la muestra. */
   busyKind: 'leer' | 'ia' | 'generar' | null;
@@ -108,6 +123,8 @@ function emptyTab(): Tab {
     originalImg: null,
     doc: null,
     meta: defaultMeta(),
+    capas: [],
+    origen: null,
     busy: null,
     busyKind: null,
   };
@@ -238,8 +255,10 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   const [dragOver, setDragOver] = useState(false);
   /** Re-render cuando cambia la tinta o la selección del documento activo. */
   const [docState, setDocState] = useState({ version: 0, hasSel: false, canUndo: false, canRedo: false });
-  /** Texto, forma o trazado que se está armando (todavía no es tinta). */
-  const [objeto, setObjeto] = useState<Objeto | null>(null);
+  /** Capa elegida (la que se edita en azul). */
+  const [capaSel, setCapaSel] = useState<string | null>(null);
+  /** Re-render cuando cambia el historial de deshacer combinado. */
+  const [, setHistTick] = useState(0);
   const [objDefaults, setObjDefaults] = useState<ObjetoDefaults>(DEFAULTS);
   /** Re-dibujar cuando termina de cargar una fuente. */
   const [, setFuenteTick] = useState(0);
@@ -249,6 +268,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   /** Centro: editar el dibujo o ver la muestra en grande. */
   const [vista, setVista] = useState<'editar' | 'muestra'>('editar');
   const [muestraSel, setMuestraSel] = useState<string | null>(null);
+  const [verVersiones, setVerVersiones] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<MuestraCanvasHandle>(null);
@@ -261,8 +281,16 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   const doc = tab?.doc ?? null;
   const docRef = useRef(doc);
   docRef.current = doc;
+  const capas = useMemo(() => tab?.capas ?? [], [tab?.capas]);
+  const capasRef = useRef(capas);
+  capasRef.current = capas;
+  const capaSelRef = useRef(capaSel);
+  capaSelRef.current = capaSel;
+  const objeto: Objeto | null = (capaSel && capas.find((c) => c.id === capaSel)?.objeto) || null;
   const objetoRef = useRef(objeto);
   objetoRef.current = objeto;
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
   const objDefaultsRef = useRef(objDefaults);
   objDefaultsRef.current = objDefaults;
 
@@ -293,6 +321,8 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
             inkPng,
             placement: t.doc!.placement,
             meta: t.meta,
+            capas: t.capas,
+            origen: t.origen,
           }),
         );
       }, 1200),
@@ -315,6 +345,8 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
             originalImg: img,
             doc: d,
             meta: rec.meta,
+            capas: rec.capas ?? [],
+            origen: rec.origen ?? null,
             busy: null,
             busyKind: null,
           });
@@ -368,8 +400,43 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
     });
   }, [doc, tab?.id, persist]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Caja de la tinta del documento activo (para la proporción y la escala). */
-  const box = useMemo(() => (doc ? inkBox(doc.cov, doc.width, doc.height) : null), [doc, docState.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ------------------------------------------------------------------ dibujo compuesto
+
+  /**
+   * Dibujo + capas visibles: lo que se chequea, se muestra en la muestra y se
+   * guarda. Sin capas es la misma cobertura del documento (sin copiar).
+   */
+  const [comp, setComp] = useState<{ tabId: string; doc: InkDoc; version: number; cov: Uint8Array } | null>(null);
+  useEffect(() => {
+    if (!doc || !tab) {
+      setComp(null);
+      return;
+    }
+    const id = tab.id;
+    const conCapas = capas.some((c) => c.visible);
+    const make = () =>
+      setComp({
+        tabId: id,
+        doc,
+        version: conCapas ? nextVersion() : doc.version,
+        cov: componer(doc.cov, doc.width, doc.height, capas, pxPerMmRef.current),
+      });
+    if (!conCapas) {
+      make();
+      return;
+    }
+    const t = window.setTimeout(make, 120);
+    return () => window.clearTimeout(t);
+  }, [doc, tab?.id, docState.version, capas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const compOk = comp && tab && comp.tabId === tab.id && comp.doc === doc ? comp : null;
+  const compVersion = compOk?.version ?? -1;
+  const compVerRef = useRef(compVersion);
+  compVerRef.current = compVersion;
+  const compRef = useRef(compOk);
+  compRef.current = compOk;
+
+  /** Caja de la tinta (dibujo + capas) del documento activo (para la proporción y la escala). */
+  const box = useMemo(() => (compOk && doc ? inkBox(compOk.cov, doc.width, doc.height) : null), [compOk, compVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const ratio = box ? (box.maxX - box.minX) / Math.max(1, box.maxY - box.minY) : 1;
   const medidas = useMemo(() => (tab ? medidasDeMuestra(tab.meta, ratio) : []), [tab?.meta.medidaModo, tab?.meta.anchoCm, ratio]); // eslint-disable-line react-hooks/exhaustive-deps
   const activeMedida = tab ? Math.min(tab.meta.medidaActiva, Math.max(0, medidas.length - 1)) : 0;
@@ -381,14 +448,15 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
 
   const ladosKey = lados.map((l) => l.toFixed(2)).join('|');
   useEffect(() => {
-    if (!doc || !tab || !box) return;
+    if (!doc || !tab || !box || !compOk) return;
     const id = tab.id;
-    const version = doc.version;
+    const version = compVersion;
+    const cov = compOk.cov;
     const order = [activeMedida, ...lados.map((_, i) => i).filter((i) => i !== activeMedida)];
     const t = window.setTimeout(() => {
       for (const i of order) {
         const lado = lados[i];
-        void requestImageCheck(`${id}:${i}`, () => ({ cov: doc.cov, width: doc.width, height: doc.height, longSideMm: lado }))
+        void requestImageCheck(`${id}:${i}`, () => ({ cov, width: doc.width, height: doc.height, longSideMm: lado }))
           .then((result) =>
             setChecks((prev) => ({ ...prev, [id]: { ...prev[id], [i]: { version, lado, result } } })),
           )
@@ -399,18 +467,19 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
       }
     }, 350);
     return () => window.clearTimeout(t);
-  }, [doc, tab?.id, docState.version, ladosKey, activeMedida]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc, tab?.id, compVersion, ladosKey, activeMedida]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Con graves en alguna medida: buscar desde qué medida sale sin graves
   // (búsqueda binaria de a medio centímetro, después de los chequeos normales).
   const checksDone = medidas.length > 0 && medidas.every((_, i) => {
     const e = tab ? checks[tab.id]?.[i] : undefined;
-    return e && e.version === docState.version && Math.abs(e.lado - lados[i]) < 0.01;
+    return e && e.version === compVersion && Math.abs(e.lado - lados[i]) < 0.01;
   });
   useEffect(() => {
-    if (!doc || !tab || !checksDone) return;
+    if (!doc || !tab || !checksDone || !compOk) return;
     const id = tab.id;
-    const version = doc.version;
+    const version = compVersion;
+    const cov = compOk.cov;
     const entries = lados.map((lado, i) => ({ lado, alta: checks[id]?.[i]?.result?.counts.alta ?? 0 }));
     if (minLado[id]?.version === version) return;
     const conGraves = entries.filter((e) => e.alta > 0).map((e) => e.lado);
@@ -424,7 +493,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
     const sinGraves = entries.filter((e) => e.alta === 0).map((e) => e.lado);
     void (async () => {
       const graves = async (lado: number) => {
-        const r = await requestImageCheck(`${id}:min`, () => ({ cov: doc.cov, width: doc.width, height: doc.height, longSideMm: lado }));
+        const r = await requestImageCheck(`${id}:min`, () => ({ cov, width: doc.width, height: doc.height, longSideMm: lado }));
         return (r?.counts.alta ?? 0) > 0;
       };
       try {
@@ -433,12 +502,12 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
         const arriba = sinGraves.filter((l) => l > lo);
         let hi = arriba.length ? Math.min(...arriba) : MIN_LADO_TOPE_MM;
         if (!arriba.length && (hi <= lo || (await graves(hi)))) hi = Infinity;
-        while (Number.isFinite(hi) && hi - lo > 5 && !cancelled && doc.version === version) {
+        while (Number.isFinite(hi) && hi - lo > 5 && !cancelled && compVerRef.current === version) {
           const mid = (lo + hi) / 2;
           if (await graves(mid)) lo = mid;
           else hi = mid;
         }
-        if (cancelled || doc.version !== version) return;
+        if (cancelled || compVerRef.current !== version) return;
         setMinLado((prev) => ({ ...prev, [id]: { version, mm: Number.isFinite(hi) ? Math.ceil(hi / 5) * 5 : Infinity, running: false } }));
       } catch {
         if (!cancelled) setMinLado((prev) => ({ ...prev, [id]: { version, mm: null, running: false } }));
@@ -447,14 +516,14 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
     return () => {
       cancelled = true;
     };
-  }, [checksDone, doc, tab?.id, docState.version, ladosKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const minLadoTab = tab && minLado[tab.id]?.version === docState.version ? minLado[tab.id] : null;
+  }, [checksDone, doc, tab?.id, compVersion, ladosKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const minLadoTab = tab && minLado[tab.id]?.version === compVersion ? minLado[tab.id] : null;
 
   const tabChecks: MedidaCheck[] = medidas.map((_, i) => {
     const e = tab ? checks[tab.id]?.[i] : undefined;
     if (!e) return { result: null, pending: true };
     const sameLado = Math.abs(e.lado - lados[i]) < 0.01;
-    return { result: sameLado ? e.result : null, pending: !sameLado || e.version !== docState.version, error: e.error };
+    return { result: sameLado ? e.result : null, pending: !sameLado || e.version !== compVersion, error: e.error };
   });
   const activeCheck = tabChecks[activeMedida]?.result ?? null;
 
@@ -471,32 +540,235 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
 
   const nuevoObjeto = useCallback((kind: ObjetoKind, pt: { x: number; y: number }): Objeto => {
     const d = objDefaultsRef.current;
-    if (kind === 'texto') return { ...d.texto, x: pt.x, y: pt.y, text: '' };
-    if (kind === 'forma') return { ...d.forma, x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
-    return { ...d.pluma, puntos: [{ x: pt.x, y: pt.y, hx: 0, hy: 0 }], cerrado: false };
+    const ppm = pxPerMmRef.current;
+    if (kind === 'texto') return { ...d.texto, ppm, x: pt.x, y: pt.y, text: '' };
+    if (kind === 'forma') return { ...d.forma, ppm, x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
+    return { ...d.pluma, ppm, puntos: [{ x: pt.x, y: pt.y, hx: 0, hy: 0 }], cerrado: false };
   }, []);
 
-  /** Pasa el objeto a la tinta (se deshace con Ctrl+Z). */
-  const commitObjeto = useCallback(() => {
-    const o = objetoRef.current;
-    const d = docRef.current;
-    objetoRef.current = null;
-    setObjeto(null);
-    if (!o || !d || objetoVacio(o)) return;
-    const r = rasterizarObjeto(o, d.width, d.height, pxPerMmRef.current);
-    if (!r) return;
-    d.edit((cov) => {
-      aplicarMascara(cov, d.width, r.mask, r.rect, o.borrar);
-      return r.rect;
+  // ---------------------------------------------------------- deshacer (dibujo + capas)
+
+  /**
+   * Un solo historial por muestra que mezcla los pasos del dibujo (los guarda el
+   * documento) con los cambios de capas (fotos de la lista de capas).
+   */
+  type PasoHist = { doc?: boolean; capas?: Capa[] };
+  const hist = useRef(new Map<string, { atras: PasoHist[]; adelante: PasoHist[]; docDepth: number }>());
+  const histDe = (id: string) => {
+    let h = hist.current.get(id);
+    if (!h) {
+      h = { atras: [], adelante: [], docDepth: 0 };
+      hist.current.set(id, h);
+    }
+    return h;
+  };
+  /** Mientras se deshace/rehace o se combina, los pasos del documento no se anotan solos. */
+  const sinAnotar = useRef(false);
+
+  // Cada paso nuevo del documento (pincel, IA, etc.) entra al historial.
+  useEffect(() => {
+    if (!doc || !tab) return;
+    const h = histDe(tab.id);
+    h.docDepth = doc.undoDepth;
+    return doc.subscribe(() => {
+      const depth = doc.undoDepth;
+      if (depth > h.docDepth && !sinAnotar.current) {
+        h.atras.push({ doc: true });
+        if (h.atras.length > 120) h.atras.shift();
+        h.adelante = [];
+        setHistTick((n) => n + 1);
+      }
+      h.docDepth = depth;
     });
-  }, []);
+  }, [doc, tab?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Al cambiar de herramienta, lo que se armaba queda aplicado; al cambiar de muestra, se descarta.
+  /** Cambia las capas de la muestra activa; `anotar` guarda cómo estaban para deshacer. */
+  const setCapas = useCallback(
+    (next: Capa[] | ((prev: Capa[]) => Capa[]), anotar: Capa[] | null) => {
+      const id = activeIdRef.current;
+      if (!id) return;
+      if (anotar) {
+        const h = histDe(id);
+        h.atras.push({ capas: anotar });
+        h.adelante = [];
+        setHistTick((n) => n + 1);
+      }
+      updateTab(id, (t) => ({ capas: typeof next === 'function' ? next(t.capas) : next }));
+      persist(id);
+    },
+    [persist, updateTab],
+  );
+
+  /** Cómo estaban las capas cuando se eligió la que se edita (para deshacer toda la edición junta). */
+  const sesionAntes = useRef<Capa[] | null>(null);
+
+  /** Elegir una capa para editarla (termina la edición de la anterior). */
+  const elegirCapa = useCallback((id: string | null) => {
+    const prev = capaSelRef.current;
+    if (prev === id) return;
+    if (prev) {
+      // Termina la edición: si quedó vacía, se borra; si cambió, queda un paso para deshacer.
+      const antes = sesionAntes.current;
+      const actual = capasRef.current;
+      const c = actual.find((x) => x.id === prev);
+      if (c && objetoVacio(c.objeto)) setCapas(actual.filter((x) => x.id !== prev), null);
+      if (antes && antes !== actual) {
+        const h = histDe(activeIdRef.current ?? '');
+        h.atras.push({ capas: antes });
+        h.adelante = [];
+        setHistTick((n) => n + 1);
+      }
+    }
+    sesionAntes.current = id ? capasRef.current : null;
+    capaSelRef.current = id;
+    setCapaSel(id);
+  }, [setCapas]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Lo que devuelve el lienzo o la barra: cambia la capa elegida o crea una nueva. */
+  const onObjeto = useCallback(
+    (o: Objeto | null) => {
+      const sel = capaSelRef.current;
+      if (!o) {
+        if (sel) {
+          setCapas((prev) => prev.filter((c) => c.id !== sel), null);
+          capaSelRef.current = null;
+          setCapaSel(null);
+        }
+        return;
+      }
+      if (sel && capasRef.current.some((c) => c.id === sel)) {
+        const next = capasRef.current.map((c) => (c.id === sel ? { ...c, objeto: o } : c));
+        capasRef.current = next;
+        setCapas(next, null);
+        return;
+      }
+      const capa: Capa = { id: nuevaCapaId(), visible: true, objeto: o };
+      sesionAntes.current = capasRef.current;
+      const next = [...capasRef.current, capa];
+      capasRef.current = next;
+      setCapas(next, null);
+      capaSelRef.current = capa.id;
+      setCapaSel(capa.id);
+    },
+    [setCapas],
+  );
+
+  /** «Listo»: deja de editar la capa (sigue siendo capa). */
+  const commitObjeto = useCallback(() => elegirCapa(null), [elegirCapa]);
+
+  const borrarCapa = useCallback(
+    (id: string) => {
+      // Si se borra la que se estaba editando, deshacer vuelve a antes de editarla.
+      const eraLaElegida = capaSelRef.current === id;
+      const antes = eraLaElegida && sesionAntes.current ? sesionAntes.current : capasRef.current;
+      if (eraLaElegida) {
+        capaSelRef.current = null;
+        setCapaSel(null);
+      }
+      sesionAntes.current = null;
+      setCapas((prev) => prev.filter((c) => c.id !== id), antes);
+    },
+    [setCapas],
+  );
+
+  /** Pasa la capa al dibujo de píxeles (para retocarla con pincel o goma). Se deshace en un paso. */
+  const combinarCapa = useCallback(
+    (id: string) => {
+      const d = docRef.current;
+      const c = capasRef.current.find((x) => x.id === id);
+      if (!d || !c) return;
+      elegirCapa(null);
+      const antes = capasRef.current;
+      const r = c.visible ? rasterizarObjeto(c.objeto, d.width, d.height, pxPerMmRef.current) : null;
+      if (r) {
+        sinAnotar.current = true;
+        d.edit((cov) => {
+          aplicarMascara(cov, d.width, r.mask, r.rect, c.objeto.borrar);
+          return r.rect;
+        });
+        sinAnotar.current = false;
+        histDe(activeIdRef.current ?? '').docDepth = d.undoDepth;
+      }
+      const h = histDe(activeIdRef.current ?? '');
+      h.atras.push({ capas: antes, doc: Boolean(r) });
+      h.adelante = [];
+      setHistTick((n) => n + 1);
+      setCapas(antes.filter((x) => x.id !== id), null);
+    },
+    [elegirCapa, setCapas],
+  );
+
+  const deshacer = useCallback(() => {
+    const id = activeIdRef.current;
+    const d = docRef.current;
+    if (!id || !d) return;
+    elegirCapa(null);
+    const h = histDe(id);
+    const paso = h.atras.pop();
+    if (!paso) {
+      d.undo();
+      return;
+    }
+    const vuelta: PasoHist = { doc: paso.doc, capas: paso.capas ? capasRef.current : undefined };
+    sinAnotar.current = true;
+    if (paso.doc) d.undo();
+    sinAnotar.current = false;
+    h.docDepth = d.undoDepth;
+    if (paso.capas) setCapas(paso.capas, null);
+    h.adelante.push(vuelta);
+    setHistTick((n) => n + 1);
+  }, [elegirCapa, setCapas]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rehacer = useCallback(() => {
+    const id = activeIdRef.current;
+    const d = docRef.current;
+    if (!id || !d) return;
+    elegirCapa(null);
+    const h = histDe(id);
+    const paso = h.adelante.pop();
+    if (!paso) {
+      d.redo();
+      return;
+    }
+    const vuelta: PasoHist = { doc: paso.doc, capas: paso.capas ? capasRef.current : undefined };
+    sinAnotar.current = true;
+    if (paso.doc) d.redo();
+    sinAnotar.current = false;
+    h.docDepth = d.undoDepth;
+    if (paso.capas) setCapas(paso.capas, null);
+    h.atras.push(vuelta);
+    setHistTick((n) => n + 1);
+  }, [elegirCapa, setCapas]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleCapa = useCallback(
+    (id: string) => setCapas((prev) => prev.map((c) => (c.id === id ? { ...c, visible: !c.visible } : c)), capasRef.current),
+    [setCapas],
+  );
+  const moverCapa = useCallback(
+    (id: string, dir: -1 | 1) =>
+      setCapas((prev) => {
+        const i = prev.findIndex((c) => c.id === id);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= prev.length) return prev;
+        const next = prev.slice();
+        [next[i], next[j]] = [next[j], next[i]];
+        return next;
+      }, capasRef.current),
+    [setCapas],
+  );
+
+  const histActual = tab ? hist.current.get(tab.id) : undefined;
+  const puedeDeshacer = Boolean(histActual?.atras.length) || docState.canUndo;
+  const puedeRehacer = Boolean(histActual?.adelante.length) || docState.canRedo;
+
+  // Al cambiar de herramienta, la capa que se editaba queda lista; al cambiar de muestra, igual.
   useEffect(() => {
     if (objetoRef.current && objetoRef.current.kind !== tool) commitObjeto();
   }, [tool, commitObjeto]);
   useEffect(() => {
-    setObjeto(null);
+    capaSelRef.current = null;
+    sesionAntes.current = null;
+    setCapaSel(null);
     setColoresSes(null);
     setVistaColor(false);
   }, [activeId]);
@@ -548,15 +820,15 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   const medidaMuestra = medidaM ? { label: medidaM.label, anchoMm: medidaM.anchoCm * 10, altoMm: medidaM.altoCm * 10 } : null;
   const chkActivo = tabChecks[activeMedida];
   const muestraLista = Boolean(doc && box && chkActivo?.result && !chkActivo.pending);
-  const versionMuestra = muestraLista && tab ? `${tab.id}|${docState.version}|${(lados[activeMedida] ?? 0).toFixed(2)}` : null;
-  const logoSrc = useRef<{ doc: InkDoc | null; result: ImageCheckResult | null }>({ doc: null, result: null });
-  logoSrc.current = { doc, result: muestraLista ? chkActivo!.result : null };
+  const versionMuestra = muestraLista && tab ? `${tab.id}|${compVersion}|${(lados[activeMedida] ?? 0).toFixed(2)}` : null;
+  const logoSrc = useRef<{ doc: InkDoc | null; cov: Uint8Array | null; result: ImageCheckResult | null }>({ doc: null, cov: null, result: null });
+  logoSrc.current = { doc, cov: compOk?.cov ?? null, result: muestraLista ? chkActivo!.result : null };
 
   /** Dibujo «como sale» a la medida marcada: lo que la fresa no saca, rellenado. */
   const getLogo = useCallback(async (): Promise<LogoMuestra | null> => {
-    const { doc: d, result: r } = logoSrc.current;
-    if (!d || !r) return null;
-    const cov = machinedCoverage(d.cov, d.width, d.height, r);
+    const { doc: d, cov: base, result: r } = logoSrc.current;
+    if (!d || !r || !base) return null;
+    const cov = machinedCoverage(base, d.width, d.height, r);
     const toUrl = (b: Blob) =>
       new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
@@ -599,7 +871,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
   // ------------------------------------------------------------------ cargar imágenes
 
   const loadIntoTab = useCallback(
-    async (id: string, file: Blob, name: string, meta?: Partial<MuestraMeta>, enBlanco = false) => {
+    async (id: string, file: Blob, name: string, meta?: Partial<MuestraMeta>, enBlanco = false, origen: OrigenMuestra | null = null) => {
       updateTab(id, { busy: 'Leyendo la imagen…', busyKind: 'leer' });
       try {
         const img = await loadImageFromBlob(file);
@@ -613,6 +885,8 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
           busy: null,
           busyKind: null,
           meta: { ...t.meta, ...meta, resultado: null, usoIa: 'ninguna' },
+          capas: [],
+          origen,
         }));
         persist(id);
       } catch (e) {
@@ -636,14 +910,14 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
 
   /** Imagen nueva: va a la pestaña activa si está vacía; si no, a una pestaña nueva. */
   const openFile = useCallback(
-    (file: Blob, name: string, meta?: Partial<MuestraMeta>) => {
+    (file: Blob, name: string, meta?: Partial<MuestraMeta>, origen: OrigenMuestra | null = null) => {
       if (!file.type.startsWith('image/')) {
         toast({ title: 'Archivo inválido', description: 'Subí una imagen (PNG, JPG, WEBP).', variant: 'destructive' });
         return;
       }
       const cur = tabsRef.current.find((t) => t.id === activeId);
       const target = cur && !cur.doc && !cur.busy ? cur.id : addTab();
-      if (target) void loadIntoTab(target, file, name, meta);
+      if (target) void loadIntoTab(target, file, name, meta, false, origen);
     },
     [activeId, addTab, loadIntoTab, toast],
   );
@@ -666,27 +940,71 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
     }, 'image/png');
   }, [activeId, addTab, loadIntoTab]);
 
+  /**
+   * Abre una muestra guardada en una pestaña nueva. Si tiene proyecto, vuelve tal
+   * cual (dibujo, capas, materiales); si es vieja, se carga su dibujo. Queda ligada
+   * a su muestra: «Guardar» hace la versión siguiente y no toca esta.
+   */
+  const abrirFila = useCallback(
+    async (row: MockupSolicitudRow) => {
+      const v = validacionDe(row);
+      const origen: OrigenMuestra = { muestraId: muestraIdDe(row), version: versionDe(row), solicitudId: row.id };
+      try {
+        if (v.proyecto?.json_url && v.proyecto.base_url) {
+          const id = addTab();
+          if (!id) return;
+          updateTab(id, { busy: 'Abriendo la versión…', busyKind: 'leer' });
+          try {
+            const [pj, baseBlob, origBlob] = await Promise.all([
+              fetch(v.proyecto.json_url).then((r) => r.json() as Promise<ProyectoMuestra>),
+              fetch(v.proyecto.base_url).then((r) => r.blob()),
+              row.archivo_base_url ? fetch(row.archivo_base_url).then((r) => r.blob()) : Promise.resolve(null),
+            ]);
+            const original = origBlob ?? baseBlob;
+            const [d, img] = await Promise.all([InkDoc.fromStorage(baseBlob, pj.placement), loadImageFromBlob(original)]);
+            updateTab(id, {
+              doc: d,
+              original,
+              originalImg: img,
+              originalName: pj.originalName || 'logo.png',
+              capas: pj.capas ?? [],
+              origen,
+              meta: normalizeMeta({ ...pj.meta, resultado: null }),
+              busy: null,
+              busyKind: null,
+            });
+            persist(id);
+          } catch (e) {
+            updateTab(id, { busy: null, busyKind: null });
+            throw e;
+          }
+          return;
+        }
+        const kind = resolveMockupStorageRef(row, 'optimized') ? 'optimized' : 'base';
+        const file = await fetchMockupAssetAsFile(row, kind, `${row.nombre_slug || 'muestra'}.png`);
+        openFile(
+          file,
+          file.name,
+          {
+            nombre: row.nombre_muestra ?? '',
+            whatsapp: resolveMockupWhatsapp(row as MockupSolicitudListRow) ?? '',
+            materiales: row.material === 'cuero' ? ['cuero'] : row.material === 'madera' ? ['madera'] : ['cuero', 'madera'],
+          },
+          origen,
+        );
+      } catch (e) {
+        toast({ title: 'No se pudo abrir', description: e instanceof Error ? e.message : '', variant: 'destructive' });
+      }
+    },
+    [addTab, openFile, persist, toast, updateTab],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
-      openFromHistory: (row) => {
-        void (async () => {
-          try {
-            const kind = resolveMockupStorageRef(row, 'optimized') ? 'optimized' : 'base';
-            const file = await fetchMockupAssetAsFile(row, kind, `${row.nombre_slug || 'muestra'}.png`);
-            openFile(file, file.name, {
-              nombre: row.nombre_muestra ?? '',
-              whatsapp: resolveMockupWhatsapp(row) ?? '',
-              materiales:
-                row.material === 'cuero' ? ['cuero'] : row.material === 'madera' ? ['madera'] : ['cuero', 'madera'],
-            });
-          } catch (e) {
-            toast({ title: 'No se pudo abrir', description: e instanceof Error ? e.message : '', variant: 'destructive' });
-          }
-        })();
-      },
+      openFromHistory: (row) => void abrirFila(row),
     }),
-    [openFile, toast],
+    [abrirFila],
   );
 
   useEffect(() => {
@@ -761,7 +1079,9 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
 
   const descargarDibujo = useCallback(async () => {
     if (!tab?.doc) return;
-    const blob = await tab.doc.toPngBlob('transparent');
+    tab.doc.commitFloating();
+    const c = compRef.current;
+    const blob = c ? await coberturaAPng(c.cov, tab.doc.width, tab.doc.height, 'transparent') : await tab.doc.toPngBlob('transparent');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${(tab.meta.nombre || 'muestra').trim().replace(/[^\w.-]+/g, '_')}_dibujo.png`;
@@ -804,12 +1124,19 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
     try {
       const { imagenes, fallidas } = await vivas.obtenerTodas();
       if (!imagenes.length) throw new Error(fallidas[0] ?? 'No se pudo armar ninguna imagen');
-      const dibujo = await d.toPngBlob('white');
+      const c = compRef.current;
+      const dibujo = c ? await coberturaAPng(c.cov, d.width, d.height, 'white') : await d.toPngBlob('white');
+      const base = await d.toStorageBlob();
       const out = await generarMuestra({
         meta: tab.meta,
         original: tab.original,
         originalName: tab.originalName,
         dibujo,
+        base,
+        capas: tab.capas,
+        placement: d.placement,
+        docSize: { width: d.width, height: d.height },
+        origen: tab.origen,
         imagenes,
         medidaLabel: medidaM.label,
         medidas,
@@ -822,11 +1149,11 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
         })),
         onPaso: (texto) => updateTab(id, { busy: texto }),
       });
-      updateTab(id, (t) => ({ meta: { ...t.meta, nombre: out.nombre || t.meta.nombre, resultado: out.resultado } }));
+      updateTab(id, (t) => ({ origen: out.origen, meta: { ...t.meta, nombre: out.nombre || t.meta.nombre, resultado: out.resultado } }));
       persist(id);
       onHistoryRefresh();
       toast({
-        title: fallidas.length ? 'Muestra guardada, con faltantes' : 'Muestra guardada',
+        title: `${fallidas.length ? 'Muestra guardada, con faltantes' : 'Muestra guardada'}${out.origen.version > 1 ? ` (versión ${out.origen.version})` : ''}`,
         description: fallidas.length
           ? `No se pudo armar: ${fallidas.join(' · ')}`
           : out.resultado.whatsappAviso === 'enviado'
@@ -848,7 +1175,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
     const inEditor = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t?.isContentEditable) return false;
-      return !t || t === document.body || Boolean(rootRef.current?.contains(t));
+      return !t || t === document.body || !(t instanceof Node) || Boolean(rootRef.current?.contains(t));
     };
     const onDown = (e: KeyboardEvent) => {
       if (!inEditor(e)) return;
@@ -858,13 +1185,15 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
       let handled = true;
       const obj = objetoRef.current;
       if (obj && e.key === 'Enter') commitObjeto();
-      else if (obj && e.key === 'Escape') setObjeto(null);
-      else if (obj?.kind === 'pluma' && (e.key === 'Backspace' || e.key === 'Delete')) {
-        setObjeto(obj.puntos.length > 1 ? { ...obj, puntos: obj.puntos.slice(0, -1), cerrado: false } : null);
+      else if (obj && e.key === 'Escape') commitObjeto();
+      else if (obj?.kind === 'pluma' && !obj.cerrado && (e.key === 'Backspace' || e.key === 'Delete')) {
+        onObjeto(obj.puntos.length > 1 ? { ...obj, puntos: obj.puntos.slice(0, -1) } : null);
+      } else if (obj && capaSelRef.current && (e.key === 'Backspace' || e.key === 'Delete')) {
+        borrarCapa(capaSelRef.current);
       } else if (e.key === ' ') setPanHeld(true);
       else if (e.key === 'Alt') setAltHeld(true);
-      else if (ctrl && k === 'z' && !e.shiftKey) d?.undo();
-      else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) d?.redo();
+      else if (ctrl && k === 'z' && !e.shiftKey) deshacer();
+      else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) rehacer();
       else if (ctrl && k === 'a') d?.selectAll();
       else if (ctrl && k === 'd') d?.setSelection(null);
       else if (ctrl) handled = false;
@@ -917,7 +1246,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
       window.removeEventListener('keyup', onUp, true);
       window.removeEventListener('blur', onBlur);
     };
-  }, [active, activeId, commitObjeto]);
+  }, [active, activeId, commitObjeto, onObjeto, borrarCapa, deshacer, rehacer]);
 
   // ------------------------------------------------------------------ vista
 
@@ -928,7 +1257,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
     <div
       ref={rootRef}
       data-mockup-editor
-      className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"
       onDragOver={(e) => {
         if (Array.from(e.dataTransfer.types).includes('Files')) {
           e.preventDefault();
@@ -962,6 +1291,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-label="Generada" />
               ) : null}
               <span className="truncate">{t.meta.nombre.trim() || (t.doc ? t.originalName || `Muestra ${i + 1}` : 'Nueva muestra')}</span>
+              {t.origen ? <span className="shrink-0 rounded bg-white/10 px-1 text-[9px] tabular-nums text-muted-foreground">v{t.origen.version}</span> : null}
             </button>
             <button
               type="button"
@@ -983,8 +1313,22 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
         </button>
+        {tab?.origen ? (
+          <button
+            type="button"
+            onClick={() => setVerVersiones((v) => !v)}
+            className={cn(
+              'mb-1 ml-auto flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs',
+              verVersiones ? 'bg-foreground text-background' : 'bg-black/30 text-muted-foreground hover:text-foreground',
+            )}
+            title="Ver todas las versiones de esta muestra (quién y cuándo) y abrir cualquiera"
+          >
+            <History className="h-3.5 w-3.5" aria-hidden />
+            Versiones · v{tab.origen.version}
+          </button>
+        ) : null}
         {doc ? (
-          <div className="mb-1 ml-auto flex shrink-0 rounded-lg bg-black/30 p-0.5 text-xs">
+          <div className={cn('mb-1 flex shrink-0 rounded-lg bg-black/30 p-0.5 text-xs', !tab?.origen && 'ml-auto')}>
             {([
               ['editar', 'Editar'],
               ['muestra', 'Ver muestra'],
@@ -1036,8 +1380,8 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
             mm
           </button>
           <div className="my-1 h-px w-6 bg-white/10" />
-          <IconBtn onClick={() => doc?.undo()} icon={Undo2} label="Deshacer (Ctrl+Z)" disabled={!docState.canUndo} />
-          <IconBtn onClick={() => doc?.redo()} icon={Redo2} label="Rehacer (Ctrl+Y)" disabled={!docState.canRedo} />
+          <IconBtn onClick={deshacer} icon={Undo2} label="Deshacer (Ctrl+Z)" disabled={!puedeDeshacer} />
+          <IconBtn onClick={rehacer} icon={Redo2} label="Rehacer (Ctrl+Y)" disabled={!puedeRehacer} />
           <div className="my-1 h-px w-6 bg-white/10" />
           <IconBtn
             onClick={() => offsetBy(1)}
@@ -1131,9 +1475,12 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
               highlightGroupId={highlight}
               onPickGroup={pickGroup}
               vistaColor={vistaColor}
+              capas={capas}
+              capaSel={capaSel}
+              onSelectCapa={elegirCapa}
               objeto={objeto}
               pxPerMm={pxPerMm}
-              onObjeto={setObjeto}
+              onObjeto={onObjeto}
               onCommitObjeto={commitObjeto}
               nuevoObjeto={nuevoObjeto}
             />
@@ -1166,11 +1513,27 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
               kind={tool}
               objeto={objeto}
               defaults={objDefaults}
-              onObjeto={setObjeto}
+              onObjeto={onObjeto}
               onDefaults={setObjDefaults}
               onAplicar={commitObjeto}
-              onCancelar={() => setObjeto(null)}
+              onCancelar={() => capaSel && borrarCapa(capaSel)}
+              pxPerMm={pxPerMm}
               onFuenteLista={() => setFuenteTick((n) => n + 1)}
+            />
+          ) : null}
+          {doc && vista === 'editar' && capas.length > 0 && !coloresSes ? (
+            <CapasPanel
+              capas={capas}
+              capaSel={capaSel}
+              onSelect={(id) => {
+                const c = capas.find((x) => x.id === id);
+                if (c) setTool(c.objeto.kind);
+                elegirCapa(id);
+              }}
+              onToggle={toggleCapa}
+              onDelete={borrarCapa}
+              onCombinar={combinarCapa}
+              onMover={moverCapa}
             />
           ) : null}
           {doc && vista === 'editar' && coloresSes ? (
@@ -1223,6 +1586,18 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
           ) : null}
         </div>
       </div>
+
+      {verVersiones && tab?.origen ? (
+        <VersionesPanel
+          muestraId={tab.origen.muestraId}
+          actualId={tab.origen.solicitudId}
+          onAbrir={(row) => {
+            setVerVersiones(false);
+            void abrirFila(row);
+          }}
+          onClose={() => setVerVersiones(false)}
+        />
+      ) : null}
 
       <input
         ref={fileInputRef}

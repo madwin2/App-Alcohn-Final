@@ -13,6 +13,11 @@ export type CurvaTexto = 'recta' | 'arriba' | 'abajo';
 
 export interface TextoObj {
   kind: 'texto';
+  /**
+   * Píxeles del documento por mm con los que se armó: la capa queda fija en el
+   * dibujo aunque después cambie la medida (es un vector dentro del dibujo).
+   */
+  ppm?: number;
   text: string;
   font: string;
   bold: boolean;
@@ -36,6 +41,7 @@ export type FormaTipo = 'rect' | 'elipse' | 'linea';
 
 export interface FormaObj {
   kind: 'forma';
+  ppm?: number;
   shape: FormaTipo;
   x0: number;
   y0: number;
@@ -57,6 +63,7 @@ export interface PuntoPluma {
 
 export interface PlumaObj {
   kind: 'pluma';
+  ppm?: number;
   puntos: PuntoPluma[];
   cerrado: boolean;
   relleno: boolean;
@@ -99,7 +106,8 @@ export function fontCss(o: Pick<TextoObj, 'font' | 'bold' | 'italic'>, sizePx: n
 }
 
 /** Dibuja el objeto relleno con `color` en coordenadas del documento. */
-export function drawObjeto(ctx: CanvasRenderingContext2D, o: Objeto, pxPerMm: number, color: string) {
+export function drawObjeto(ctx: CanvasRenderingContext2D, o: Objeto, pxPerMmActual: number, color: string) {
+  const pxPerMm = o.ppm ?? pxPerMmActual;
   ctx.save();
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
@@ -221,7 +229,8 @@ function drawPluma(ctx: CanvasRenderingContext2D, o: PlumaObj, pxPerMm: number) 
 }
 
 /** Caja aproximada del objeto (px del documento), para tocarlo y moverlo. */
-export function objetoBounds(o: Objeto, pxPerMm: number, measure?: CanvasRenderingContext2D): Rect {
+export function objetoBounds(o: Objeto, pxPerMmActual: number, measure?: CanvasRenderingContext2D): Rect {
+  const pxPerMm = o.ppm ?? pxPerMmActual;
   if (o.kind === 'forma') {
     const x = Math.min(o.x0, o.x1);
     const y = Math.min(o.y0, o.y1);
@@ -250,7 +259,8 @@ export function objetoBounds(o: Objeto, pxPerMm: number, measure?: CanvasRenderi
 }
 
 /** ¿El punto (px del documento) toca el objeto, para arrastrarlo? */
-export function objetoHit(o: Objeto, pt: { x: number; y: number }, pxPerMm: number, tolPx: number, measure?: CanvasRenderingContext2D) {
+export function objetoHit(o: Objeto, pt: { x: number; y: number }, pxPerMmActual: number, tolPx: number, measure?: CanvasRenderingContext2D) {
+  const pxPerMm = o.ppm ?? pxPerMmActual;
   if (o.kind === 'texto' && o.curva !== 'recta') {
     const d = Math.hypot(pt.x - o.x, pt.y - o.y);
     const R = o.radioMm * pxPerMm;
@@ -278,31 +288,57 @@ export function objetoVacio(o: Objeto): boolean {
  * cobertura (0–255) y el rectángulo tocado, o null si no dejó nada.
  */
 export function rasterizarObjeto(o: Objeto, width: number, height: number, pxPerMm: number): { mask: Uint8Array; rect: Rect } | null {
+  // Solo se dibuja la caja del objeto (con margen por el grosor y las letras).
+  const ppm = o.ppm ?? pxPerMm;
+  const measure = document.createElement('canvas').getContext('2d') ?? undefined;
+  const bb = objetoBounds(o, ppm, measure);
+  const pad = Math.ceil(
+    (o.kind === 'texto' ? o.altoMm * 1.5 : o.kind === 'forma' ? o.trazoMm : o.trazoMm) * ppm +
+      (o.kind === 'pluma' ? Math.max(0, ...o.puntos.map((p) => Math.hypot(p.hx, p.hy))) : 0) +
+      4,
+  );
+  const x0 = Math.max(0, Math.floor(bb.x - pad));
+  const y0 = Math.max(0, Math.floor(bb.y - pad));
+  const x1 = Math.min(width, Math.ceil(bb.x + bb.w + pad));
+  const y1 = Math.min(height, Math.ceil(bb.y + bb.h + pad));
+  const cw = x1 - x0;
+  const ch = y1 - y0;
+  if (cw <= 0 || ch <= 0) return null;
   const c = document.createElement('canvas');
-  c.width = width;
-  c.height = height;
+  c.width = cw;
+  c.height = ch;
   const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
-  drawObjeto(ctx, o, pxPerMm, '#000');
-  const data = ctx.getImageData(0, 0, width, height).data;
+  ctx.translate(-x0, -y0);
+  drawObjeto(ctx, o, ppm, '#000');
+  const data = ctx.getImageData(0, 0, cw, ch).data;
   const mask = new Uint8Array(width * height);
   let minX = width;
   let minY = height;
   let maxX = -1;
   let maxY = -1;
-  for (let i = 0; i < mask.length; i++) {
-    const a = data[i * 4 + 3];
-    if (!a) continue;
-    mask[i] = a;
-    const x = i % width;
-    const y = (i - x) / width;
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const a = data[(y * cw + x) * 4 + 3];
+      if (!a) continue;
+      const gx = x + x0;
+      const gy = y + y0;
+      mask[gy * width + gx] = a;
+      if (gx < minX) minX = gx;
+      if (gx > maxX) maxX = gx;
+      if (gy < minY) minY = gy;
+      if (gy > maxY) maxY = gy;
+    }
   }
   if (maxX < 0) return null;
   return { mask, rect: { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 } };
+}
+
+/** Nombre corto para la lista de capas. */
+export function nombreObjeto(o: Objeto): string {
+  if (o.kind === 'texto') return o.text.trim().replace(/\s+/g, ' ').slice(0, 24) || 'Texto';
+  if (o.kind === 'forma') return o.shape === 'rect' ? 'Rectángulo' : o.shape === 'elipse' ? 'Círculo' : 'Línea';
+  return o.cerrado ? 'Forma de pluma' : 'Trazo de pluma';
 }
 
 /** Aplica la máscara a la cobertura: pinta (máximo) o borra (blanco). */

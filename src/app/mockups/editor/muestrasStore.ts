@@ -4,6 +4,17 @@
  * Solo en esta computadora; lo que va a la base es la muestra generada.
  */
 import type { Placement } from './inkDoc';
+import type { Capa } from './capas';
+
+/** De qué muestra guardada viene (para que «Guardar» haga la versión siguiente). */
+export interface OrigenMuestra {
+  /** Id de la primera versión (agrupa todas). */
+  muestraId: string;
+  /** Versión de la que se partió. */
+  version: number;
+  /** Solicitud (fila) de esa versión. */
+  solicitudId: string;
+}
 
 export type MaterialChoice = 'cuero' | 'madera' | 'ambos';
 
@@ -28,6 +39,8 @@ export interface MuestraResultado {
   muestras?: MuestraGenerada[];
   /** Medida a la que se armó («como sale» con la fresa). */
   medidaLabel?: string;
+  /** Número de versión de la muestra (1, 2, 3…). */
+  version?: number;
   at: string;
   whatsappAviso: 'enviado' | 'error' | 'sin_whatsapp';
 }
@@ -62,6 +75,9 @@ export interface MuestraRecord {
   inkPng: Blob;
   placement: Placement;
   meta: MuestraMeta;
+  /** Capas de texto, formas y pluma (vector). */
+  capas?: Capa[];
+  origen?: OrigenMuestra | null;
 }
 
 export const defaultMeta = (): MuestraMeta => ({

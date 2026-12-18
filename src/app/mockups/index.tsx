@@ -79,6 +79,8 @@ function HistoryItemCell({ item, onOpenInEditor }: { item: MockupSolicitudListRo
   const canDownloadOptimized = hasOptimizedAsset(item);
   const canDownloadBase = hasBaseAsset(item);
   const name = item.nombre_muestra || item.nombre_slug || 'Sin nombre';
+  /** Versión de la muestra (editor de muestras); las viejas no tienen. */
+  const version = (item.validacion as { version?: number } | null)?.version ?? null;
   const phone = resolveMockupWhatsapp(item);
   const dateStr = new Date(item.created_at).toLocaleString('es-AR', {
     day: '2-digit',
@@ -152,6 +154,7 @@ function HistoryItemCell({ item, onOpenInEditor }: { item: MockupSolicitudListRo
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/88 via-black/48 to-transparent px-3 pb-2.5 pt-12">
         <p className="truncate text-[11px] font-semibold leading-tight tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] sm:text-xs">
           {name}
+          {version && version > 1 ? <span className="ml-1 rounded bg-white/10 px-1 text-[9px] tabular-nums text-muted-foreground">v{version}</span> : null}
         </p>
         <p className="truncate text-[10px] text-white/90 drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)]">{phone ?? 'Sin teléfono'}</p>
         <p className="text-[9px] tabular-nums text-white/78 drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)] sm:text-[10px]">{dateStr}</p>
@@ -174,7 +177,7 @@ function HistoryItemCell({ item, onOpenInEditor }: { item: MockupSolicitudListRo
       <ContextMenuContent className="z-[200]">
         <ContextMenuItem disabled={!canDownloadOptimized && !canDownloadBase} onSelect={onOpenInEditor}>
           <PenTool className="mr-2 h-4 w-4" aria-hidden />
-          Abrir en el editor
+          Abrir en el editor (guardar hace una versión nueva)
         </ContextMenuItem>
         <ContextMenuItem
           disabled={!canDownloadBase}

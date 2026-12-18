@@ -1758,6 +1758,24 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 98,
+    date: '2026-12-18',
+    title: 'Capas y versiones en Mockups',
+    version: '2.15',
+    slides: [
+      {
+        heading: 'Texto y formas como capas',
+        body: 'Lo que hacés con Texto, Forma o Pluma queda como capa: la podés volver a tocar cuando quieras, ocultar, subir o bajar, o pasar al dibujo para retocarla con pincel. La lista está abajo a la derecha del lienzo.',
+        icon: Layers,
+      },
+      {
+        heading: 'Cada muestra guarda sus versiones',
+        body: 'Cada vez que guardás queda una versión nueva y ninguna se pisa. Si abrís la muestra de un compañero desde el Historial y la cambiás, se guarda como versión 2 y la de él queda igual. El botón Versiones muestra todas, quién la hizo y cuándo.',
+        icon: RefreshCw,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

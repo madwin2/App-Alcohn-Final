@@ -29,7 +29,10 @@ import {
 import type { ImagenMuestra } from './muestrasVivas';
 import { cotizarSelloRectangularCm } from '@/lib/precios/cotizacionMedida';
 import type { PreciosResolverInput } from '@/lib/precios/resolverPrecioSello';
-import type { MuestraGenerada, MuestraMeta, MuestraResultado } from './muestrasStore';
+import type { MuestraGenerada, MuestraMeta, MuestraResultado, OrigenMuestra } from './muestrasStore';
+import type { Capa } from './capas';
+import type { Placement } from './inkDoc';
+import { FORMATO_PROYECTO, proximaVersion, type ProyectoMuestra } from './versiones';
 
 /**
  * Envío automático al cliente apagado (2026-12-18): el mensaje `mockups_listos`
@@ -78,6 +81,13 @@ export interface GenerarMuestraInput {
   originalName: string;
   /** Dibujo final (negro sobre blanco). */
   dibujo: Blob;
+  /** Dibujo de píxeles solo (sin capas), para el proyecto editable. */
+  base: Blob;
+  capas: Capa[];
+  placement: Placement;
+  docSize: { width: number; height: number };
+  /** Versión de la que se partió (si se abrió una muestra guardada). */
+  origen: OrigenMuestra | null;
   /** Imágenes ya armadas (vista «Muestra»), a la medida `medidaLabel`. */
   imagenes: ImagenMuestra[];
   medidaLabel: string;
@@ -171,6 +181,27 @@ export async function coverageToPngBlob(
   return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo exportar'))), 'image/png'));
 }
 
+/** PNG del documento entero desde una cobertura (negro sobre blanco o transparente). */
+export function coberturaAPng(cov: Uint8Array, width: number, height: number, fondo: 'white' | 'transparent'): Promise<Blob> {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext('2d');
+  if (!ctx) return Promise.reject(new Error('No se pudo exportar'));
+  const img = ctx.createImageData(width, height);
+  for (let i = 0, p = 0; i < cov.length; i++, p += 4) {
+    if (fondo === 'white') {
+      const v = 255 - cov[i];
+      img.data[p] = v;
+      img.data[p + 1] = v;
+      img.data[p + 2] = v;
+      img.data[p + 3] = 255;
+    } else img.data[p + 3] = cov[i];
+  }
+  ctx.putImageData(img, 0, 0);
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo exportar'))), 'image/png'));
+}
+
 function extensionDe(name: string, fallback: string) {
   const parts = name.split('.');
   return parts.length > 1 ? parts[parts.length - 1].toLowerCase() : fallback;
@@ -180,6 +211,8 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
   row: MockupSolicitudRow;
   resultado: MuestraResultado;
   nombre: string;
+  /** La versión que se acaba de guardar (la próxima parte de esta). */
+  origen: OrigenMuestra;
 }> {
   const { meta, onPaso } = input;
   if (!input.imagenes.length) throw new Error('No hay imágenes para guardar');
@@ -187,8 +220,11 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
   let nombre = meta.nombre.trim();
   const wa = meta.whatsapp.trim().slice(0, 40) || null;
   const dir = `mockups/solicitudes/${id}`;
+  // Versión: nunca se pisa una muestra guardada; se agrega la siguiente.
+  const muestraId = input.origen?.muestraId ?? id;
+  const version = input.origen ? await proximaVersion(muestraId) : 1;
 
-  onPaso?.('Guardando…');
+  onPaso?.(version > 1 ? `Guardando la versión ${version}…` : 'Guardando…');
   const { data: authData } = await supabase.auth.getUser();
   const { data: inserted, error: insErr } = await insertMockupSolicitud({
     id,
@@ -208,6 +244,29 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
     const basePath = `${dir}/original.${ext}`;
     const optimizedPath = `${dir}/optimizado.png`;
     const optimizedFile = new File([input.dibujo], 'optimizado.png', { type: 'image/png' });
+    const proyecto: ProyectoMuestra = {
+      formato: FORMATO_PROYECTO,
+      width: input.docSize.width,
+      height: input.docSize.height,
+      placement: input.placement,
+      originalName: input.originalName,
+      capas: input.capas,
+      meta: {
+        nombre: meta.nombre,
+        whatsapp: meta.whatsapp,
+        materiales: meta.materiales,
+        productos: meta.productos,
+        medidaModo: meta.medidaModo,
+        anchoCm: meta.anchoCm,
+        medidaActiva: meta.medidaActiva,
+        enviar: meta.enviar,
+        usoIa: meta.usoIa,
+      },
+    };
+    const [proyectoUrl, baseDibujoUrl] = await Promise.all([
+      uploadFile('foto', new File([JSON.stringify(proyecto)], 'proyecto.json', { type: 'application/json' }), `${dir}/proyecto.json`),
+      uploadFile('foto', new File([input.base], 'base.png', { type: 'image/png' }), `${dir}/base.png`),
+    ]);
     const [baseUrl, optimizedUrl, sugerido, m, muestras] = await Promise.all([
       uploadFile('foto', new File([input.original], `original.${ext}`, { type: input.original.type || 'image/png' }), basePath),
       uploadFile('foto', optimizedFile, optimizedPath),
@@ -264,6 +323,10 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
         muestra_como_sale: true,
         muestras,
         muestras_medida: input.medidaLabel,
+        muestra_id: muestraId,
+        version,
+        version_de: input.origen?.solicitudId ?? null,
+        proyecto: { json_url: proyectoUrl, base_url: baseDibujoUrl, formato: FORMATO_PROYECTO },
       },
       logo_trazo_ancho_px: m.widthPx,
       logo_trazo_alto_px: m.heightPx,
@@ -297,12 +360,14 @@ export async function generarMuestra(input: GenerarMuestraInput): Promise<{
     return {
       row,
       nombre,
+      origen: { muestraId, version, solicitudId: id },
       resultado: {
         solicitudId: id,
         mockupCueroUrl: row.mockup_cuero_url ?? null,
         mockupMaderaUrl: row.mockup_madera_url ?? null,
         muestras,
         medidaLabel: input.medidaLabel,
+        version,
         at: new Date().toISOString(),
         whatsappAviso,
       },

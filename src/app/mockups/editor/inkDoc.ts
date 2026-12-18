@@ -60,7 +60,8 @@ export interface Placement {
 type Listener = () => void;
 
 let versionSeq = 0;
-const nextVersion = () => ++versionSeq;
+/** Números de versión únicos en toda la página (dibujo y capas). */
+export const nextVersion = () => ++versionSeq;
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -173,6 +174,10 @@ export class InkDoc {
     this.ctx.putImageData(img, rr.x, rr.y);
   }
 
+  /** Cuántos pasos hay para deshacer (para mezclar con el historial de capas). */
+  get undoDepth() {
+    return this.undoStack.length;
+  }
   get canUndo() {
     return this.undoStack.length > 0;
   }
