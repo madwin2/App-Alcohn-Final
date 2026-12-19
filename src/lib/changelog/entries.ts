@@ -1845,6 +1845,24 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 100,
+    date: '2026-12-19',
+    title: 'Programas: fecha de venta, atraso y Enviar a',
+    version: '2.17',
+    slides: [
+      {
+        heading: 'Cuándo se vendió y si va atrasado',
+        body: 'Al elegir un sello en el generador de programas ves la fecha de venta y si pasó la meta de 72 h: «atrasado 2 días hábiles», «hoy se cumplen las 72 h» o los días que quedan. Cuentan solo los días hábiles.',
+        icon: CalendarDays,
+      },
+      {
+        heading: 'Enviar un sello a otro programa',
+        body: 'Clic derecho sobre un sello de la mesa → «Enviar a» y elegís otro programa de esa máquina que todavía no se hizo. El sello sale de uno y entra en el otro.',
+        icon: Layers,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

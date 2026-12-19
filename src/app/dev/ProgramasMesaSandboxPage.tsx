@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/toaster';
 import { MACHINE_LABEL, MesaArmado, type MesaProgram } from '@/components/programas/Mesa/MesaArmado';
 import { MachineSetupSheet, type MachineSetup } from '@/components/programas/Mesa/MachineSetupSheet';
-import { addStamp, emptyDocument, fitsMachine, reflowMesa, type MesaSource } from '@/lib/programas/mesa';
+import { addStamp, emptyDocument, fitsMachine, productionLateDays, reflowMesa, removeStamp, type MesaSource } from '@/lib/programas/mesa';
 import { checkPreparation } from '@/lib/programas/checkPreparation';
 import type { PreparationDocument, PreparationMachine } from '@/lib/programas/preparation';
 import { mockQueue } from './programas-card/mesaMock';
@@ -100,7 +100,7 @@ export default function ProgramasMesaSandboxPage() {
               setState((s) => ({ ...s, programs: [...s.programs, p], selected: { ...s.selected, [machine]: p.id } }));
             }}
             queue={queue} soldSizes={soldSizes} today={today}
-            stampInfo={Object.fromEntries(state.queue.map((s) => [s.id, { notes: s.notes, isPriority: s.isPriority, deadlineAt: s.deadlineAt }]))}
+            stampInfo={Object.fromEntries(state.queue.map((s) => [s.id, { notes: s.notes, isPriority: s.isPriority, deadlineAt: s.deadlineAt, orderDate: s.orderDate, productionLate: s.orderDate ? productionLateDays(s.orderDate, format(today, 'yyyy-MM-dd'), new Set()) : undefined }]))}
             legacyAspire={machine !== 'C'}
             machinesFor={(s) => MACHINES.filter((m) => fitsMachine({ ...emptyDocument('x', m), columns: state.setups[m].columns }, s))}
             onFabricated={(id, states) => updateProgram(id, (p) => ({ ...p, locked: true, fabricated: {
@@ -108,6 +108,15 @@ export default function ProgramasMesaSandboxPage() {
               retocar: states.filter((x) => x.state === 'RETOCAR').length, rehacer: states.filter((x) => x.state === 'REHACER').length } }))}
             checking={checking}
             onChange={(id, doc) => updateProgram(id, (p) => ({ ...p, doc }))}
+            onSendTo={(from, instanceId, to) => setState((s) => {
+              const fromP = s.programs.find((p) => p.id === from), stamp = fromP?.doc.stamps.find((x) => x.instanceId === instanceId);
+              const source = s.queue.find((q) => q.id === stamp?.selloId);
+              const target = s.programs.find((p) => p.id === to);
+              if (!fromP || !stamp || !source || !target) return s;
+              const r = addStamp(target.doc, source);
+              if (!r.added) return s;
+              return { ...s, programs: s.programs.map((p) => p.id === from ? { ...p, doc: removeStamp(p.doc, instanceId) } : p.id === to ? { ...p, doc: r.doc } : p) };
+            })}
             onSave={async (id) => {
               const program = state.programs.find((p) => p.id === id);
               if (!program) return;

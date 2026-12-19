@@ -57,6 +57,7 @@ Surgen de comparar la visión del dueño en Notion ("La Empresa", 2023–2026) c
 - **Impacto**: medio.
 - Respuesta: No creo que estemos cumpliendo con lo de las 48hs pero tampoco lo trakeamos. Se hacen envios casi todos los dias.
 - Nota (2026-10-01): se empezó a registrar también `estado_vectorizacion` en `estado_historial` para poder medir BASE→VECTORIZADO; sigue sin UI de tiempos.
+- Definido (2026-12-19): para mostrar el atraso en el generador de programas, las 72 h se cuentan **desde la fecha de venta** (`sellos.fecha`) y en **días hábiles** (3 hábiles; lunes a viernes sin la tabla `feriados`). Se ve al elegir un sello en la mesa (`productionLateDays` en `src/lib/programas/mesa.ts`).
 
 <a id="q-emp-007"></a>
 ### Q-EMP-007

@@ -8,7 +8,7 @@ import { updateStampFabricationSize } from '@/lib/supabase/services/programs.ser
 import { guardarVectorCorregido } from '@/lib/fresa/guardarCorregido';
 import { registrarEdicion } from '@/lib/supabase/services/vectorEdiciones.service';
 import { slugify } from '@/lib/vectorizacion/helpers';
-import { emptyDocument, reconcileMesa as reconcile, reflowMesa, type MesaPending as Pending, type MesaSource, type StampInfo } from '@/lib/programas/mesa';
+import { emptyDocument, reconcileMesa as reconcile, reflowMesa, removeStamp, type MesaPending as Pending, type MesaSource, type StampInfo, productionLateDays } from '@/lib/programas/mesa';
 import { type PreparationDocument, type PreparationMachine, type PreparationRecord } from '@/lib/programas/preparation';
 import { generateProgramName } from '@/lib/programas/programName';
 import { missingForRecipe, sortTemplateFiles } from '@/lib/programas/templateSort';
@@ -17,6 +17,7 @@ import {
 } from '@/lib/supabase/services/programPreparation.service';
 import { getBroncePiezasUtiles } from '@/lib/supabase/services/bronceStock.service';
 import { getEligibleStamps } from '@/lib/supabase/services/programs.service';
+import { fetchFeriados } from '@/lib/supabase/services/gastosAuto.service';
 import type { usePrograms } from '@/lib/hooks/usePrograms';
 import type { FabricationState, Program, ProgramStamp } from '@/lib/types/index';
 import { todayArgentinaDateKey } from '@/lib/utils/argentinaDate';
@@ -82,6 +83,12 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
   const [checking, setChecking] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [eligible, setEligible] = useState<Record<PreparationMachine, ProgramStamp[]> | null>(null);
+  /** Feriados del último año: para contar el atraso en días hábiles (72 h desde la venta). */
+  const [feriados, setFeriados] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    const hoy = todayArgentinaDateKey();
+    void fetchFeriados(`${Number(hoy.slice(0, 4)) - 1}${hoy.slice(4)}`, hoy).then((f) => setFeriados(new Set(f)));
+  }, []);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [broncePiezas, setBroncePiezas] = useState<Partial<Record<number, number[]>>>({});
   // Dato informativo del stock de bronce; se refresca al cambiar de máquina.
@@ -166,9 +173,16 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
 
   const stampInfo = useMemo(() => {
     const out: Record<string, StampInfo> = {};
-    for (const s of [...queue, ...programs.flatMap((p) => p.stamps)] as ProgramStamp[]) out[s.id] = { notes: s.notes, isPriority: s.isPriority, deadlineAt: s.deadlineAt, mecanizado: s.mecanizado };
+    const todayKey = todayArgentinaDateKey();
+    for (const s of [...queue, ...programs.flatMap((p) => p.stamps)] as ProgramStamp[]) {
+      out[s.id] = {
+        notes: s.notes, isPriority: s.isPriority, deadlineAt: s.deadlineAt, mecanizado: s.mecanizado,
+        orderDate: s.orderDate,
+        productionLate: s.orderDate ? productionLateDays(s.orderDate, todayKey, feriados) : undefined,
+      };
+    }
     return out;
-  }, [queue, programs]);
+  }, [queue, programs, feriados]);
 
   const mesaList: MesaProgram[] = useMemo(() => mesaPrograms.flatMap((p): MesaProgram[] => {
     const l = loaded[p.id];
@@ -239,6 +253,28 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
       toast({ title: 'No se pudo cambiar el programa', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
     } finally {
       added.forEach((x) => pending.current.adding.delete(x)); removed.forEach((x) => pending.current.removing.delete(x));
+      void refreshQueue();
+    }
+  };
+
+  /** «Enviar a»: saca el sello de este programa y lo suma a otro que todavía no se fabricó. */
+  const onSendTo = async (fromId: string, instanceId: string, toId: string) => {
+    const prev = loaded[fromId]?.draft;
+    const stamp = prev?.stamps.find((s) => s.instanceId === instanceId);
+    if (!prev || !stamp) return;
+    const selloId = stamp.selloId;
+    pending.current.removing.add(selloId);
+    setDraft(fromId, removeStamp(prev, instanceId));
+    try {
+      await api.removeStamp(fromId, selloId, { restoreMode: 'PREVIOUS' });
+      await api.addStamps(toId, [selloId]);
+      const to = mesaPrograms.find((p) => p.id === toId);
+      toast({ title: `${stamp.name} pasó a ${to?.name ?? 'el otro programa'}` });
+    } catch (e) {
+      toast({ title: 'No se pudo enviar el sello', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+      await api.fetchPrograms({ silent: true });
+    } finally {
+      pending.current.removing.delete(selloId);
       void refreshQueue();
     }
   };
@@ -445,6 +481,7 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
         legacyAspire={isLegacy(machine)}
         checking={checking || (!!program && !current)}
         onChange={(id, doc) => void onChange(id, doc)}
+        onSendTo={(from, instanceId, to) => void onSendTo(from, instanceId, to)}
         onSave={onSave}
         onAspire={(id) => void onAspire(id)}
         onFabricated={(id, states) => void onFabricated(id, states)}

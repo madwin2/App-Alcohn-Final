@@ -261,6 +261,45 @@ export interface StampInfo {
   notes?: string | null; isPriority?: boolean; deadlineAt?: string;
   /** Sello Personalizado: rosca, profundidades y perfilado pedidos (Pedidos). */
   mecanizado?: MecanizadoPersonalizado;
+  /** Fecha de venta (YYYY-MM-DD). */
+  orderDate?: string;
+  /** Días hábiles de atraso respecto de las 72 h (negativo = días que quedan). */
+  productionLate?: number;
+}
+
+/** Meta de fabricación: 72 h hábiles = 3 días hábiles desde la fecha de venta. */
+export const PRODUCTION_TARGET_BUSINESS_DAYS = 3;
+
+/**
+ * Días hábiles de atraso de un sello vendido el `orderDate` (YYYY-MM-DD), contados hasta `todayKey`.
+ * Cuenta los hábiles posteriores a la venta (lunes a viernes sin feriados): vendido el lunes vence
+ * el jueves (0), el viernes va 1 día atrasado. Negativo = días hábiles que todavía quedan.
+ */
+export function productionLateDays(orderDate: string, todayKey: string, feriados: ReadonlySet<string>): number {
+  const [y, m, d] = orderDate.split('-').map(Number);
+  const cursor = new Date(Date.UTC(y, m - 1, d));
+  let elapsed = 0;
+  for (let i = 0; i < 1000; i++) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const key = cursor.toISOString().slice(0, 10);
+    if (key > todayKey) break;
+    const dow = cursor.getUTCDay();
+    if (dow !== 0 && dow !== 6 && !feriados.has(key)) elapsed++;
+  }
+  return elapsed - PRODUCTION_TARGET_BUSINESS_DAYS;
+}
+
+/** «vendido el 15/12 · atrasado 2 días hábiles», o null sin fecha de venta. */
+export function soldText(info: StampInfo): { date: string; delay: string | null; late: boolean } | null {
+  if (!info.orderDate) return null;
+  const [, mm, dd] = info.orderDate.split('-');
+  const late = info.productionLate;
+  const plural = (n: number) => (n === 1 ? 'día hábil' : 'días hábiles');
+  const delay = late == null ? null
+    : late > 0 ? `atrasado ${late} ${plural(late)}`
+    : late === 0 ? 'hoy se cumplen las 72 h'
+    : `quedan ${-late} ${plural(-late)}`;
+  return { date: `${dd}/${mm}`, delay, late: (late ?? -1) > 0 };
 }
 
 /** Texto corto del vencimiento («vence hoy», «venció ayer»…), o null si no tiene. */

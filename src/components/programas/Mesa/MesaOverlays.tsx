@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, Crosshair, PencilRuler, ScanSearch, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Crosshair, PencilRuler, ScanSearch, Send, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { Recipe } from '@/lib/programas/preparation';
 import { cn } from '@/lib/utils/cn';
@@ -10,6 +10,9 @@ export interface StampMenuActions {
   canUp: boolean; canDown: boolean; canLeft: boolean; canRight: boolean; readOnly: boolean;
   onFocus: () => void; onFresa: () => void; onEditVector: () => void; onShift: (d: -1 | 1) => void; onEnd: () => void;
   onNeighbor: (d: -1 | 1) => void; onRecipe: (r: Recipe) => void; onRemove: () => void;
+  /** Programas que todavía no se hicieron, para «Enviar a». */
+  sendTargets?: { id: string; label: string; detail: string }[];
+  onSendTo?: (programId: string) => void;
 }
 
 function Item({ icon, label, kbd, disabled, danger, onClick }: { icon: ReactNode; label: string; kbd?: string; disabled?: boolean; danger?: boolean; onClick: () => void }) {
@@ -26,6 +29,8 @@ function Item({ icon, label, kbd, disabled, danger, onClick }: { icon: ReactNode
 export function StampContextMenu({ at, actions, onClose }: { at: { x: number; y: number } | null; actions: StampMenuActions | null; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [sendOpen, setSendOpen] = useState(false);
+  useEffect(() => { setSendOpen(false); }, [at]);
   useLayoutEffect(() => {
     if (!at || !ref.current) { setPos(null); return; }
     const r = ref.current.getBoundingClientRect();
@@ -55,6 +60,28 @@ export function StampContextMenu({ at, actions, onClose }: { at: { x: number; y:
       <Item icon={<ArrowDownToLine className="size-4" />} label="Al final" disabled={a.readOnly || !a.canDown} onClick={run(a.onEnd)} />
       <Item icon={<ArrowLeft className="size-4" />} label="Planchuela de la izquierda" kbd="←" disabled={a.readOnly || !a.canLeft} onClick={run(() => a.onNeighbor(-1))} />
       <Item icon={<ArrowRight className="size-4" />} label="Planchuela de la derecha" kbd="→" disabled={a.readOnly || !a.canRight} onClick={run(() => a.onNeighbor(1))} />
+      {a.sendTargets && a.onSendTo ? (
+        <div className="relative" onMouseEnter={() => setSendOpen(true)} onMouseLeave={() => setSendOpen(false)}>
+          <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sendOpen} disabled={a.readOnly}
+            onClick={() => setSendOpen((o) => !o)}
+            onKeyDown={(e) => { if (e.key === 'ArrowRight') { e.preventDefault(); setSendOpen(true); } }}
+            className={cn(FOCUS, 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-foreground/90 hover:bg-white/[0.08] focus-visible:bg-white/[0.08] disabled:opacity-30', sendOpen && 'bg-white/[0.08]')}>
+            <span className="text-zinc-400"><Send className="size-4" /></span><span className="flex-1">Enviar a</span><ChevronRight className="size-4 text-zinc-500" />
+          </button>
+          {sendOpen && !a.readOnly ? (
+            <div role="menu" aria-label="Enviar a otro programa"
+              className={cn('absolute top-0 z-50 w-[230px] rounded-xl bg-zinc-950/95 p-1 shadow-2xl ring-1 ring-white/10 backdrop-blur',
+                (pos?.x ?? at.x) + 230 * 2 + 16 > window.innerWidth ? 'right-full' : 'left-full')}>
+              {a.sendTargets.length ? a.sendTargets.map((t) => (
+                <button key={t.id} type="button" role="menuitem" onClick={run(() => a.onSendTo!(t.id))}
+                  className={cn(FOCUS, 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-foreground/90 hover:bg-white/[0.08] focus-visible:bg-white/[0.08]')}>
+                  <span className="min-w-0 flex-1 truncate">{t.label}</span><span className="shrink-0 text-[12px] text-zinc-500">{t.detail}</span>
+                </button>
+              )) : <p className="px-2.5 py-1.5 text-[12px] text-zinc-400">No hay otros programas sin hacer en esta máquina.</p>}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <div className="my-1 h-px bg-white/10" />
       <div className="flex gap-1 px-1 py-1" role="group" aria-label="Mecanizado">
         {([['CLASICO', 'Clásico'], ['3MM', '3 mm'], ['ALIMENTO', 'Alimento']] as [Recipe, string][]).map(([id, label]) => (

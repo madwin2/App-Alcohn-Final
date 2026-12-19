@@ -81,7 +81,7 @@ const isDirty = (p: MesaProgram) => JSON.stringify(p.doc) !== JSON.stringify(p.s
  */
 export function MesaArmado({
   machine, onMachine, programs, programId, onProgram, onNewProgram, queue, soldSizes, stampInfo = {}, today, machinesFor,
-  legacyAspire, checking, onChange, onSave, onAspire, onFabricated, onStart, starting = false, onSetup, onOpenBoard, onOpenHistory, onEditProgram, onDeleteProgram, broncePiezas, onSaveVector,
+  legacyAspire, checking, onChange, onSendTo, onSave, onAspire, onFabricated, onStart, starting = false, onSetup, onOpenBoard, onOpenHistory, onEditProgram, onDeleteProgram, broncePiezas, onSaveVector,
 }: {
   machine: PreparationMachine;
   onMachine: (m: PreparationMachine) => void;
@@ -102,6 +102,8 @@ export function MesaArmado({
   legacyAspire: boolean;
   checking: boolean;
   onChange: (programId: string, doc: PreparationDocument) => void;
+  /** Pasa un sello de este programa a otro que todavía no se fabricó. */
+  onSendTo?: (fromProgramId: string, instanceId: string, toProgramId: string) => void;
   onSave: (programId: string) => Promise<void>;
   onAspire: (programId: string) => void;
   onFabricated: (programId: string, states: { instanceId: string; state: FabricationState }[]) => void;
@@ -258,6 +260,10 @@ export function MesaArmado({
     setNotice({ text: `Quitaste ${s?.name ?? 'el sello'}: vuelve a la cola`, tone: 'info', undo: true });
   };
   /** Elegir desde una lista (resumen, controles): además lleva la cámara al sello. */
+  /** Programas de esta máquina que todavía no se hicieron (sin bloquear, sin empezar ni fabricar). */
+  const sendTargets = machinePrograms
+    .filter((p) => p.id !== program?.id && !p.locked && !p.fabricated && !p.fabricating && !p.fromHistory)
+    .map((p) => ({ id: p.id, label: p.name, detail: `${countOf(p)} ${countOf(p) === 1 ? 'sello' : 'sellos'}` }));
   const pick = (instanceId: string) => { setSelectedId(instanceId); cam('stamp', instanceId); };
 
   // Orden físico para Tab: planchuelas de izquierda a derecha, de arriba abajo.
@@ -563,6 +569,12 @@ export function MesaArmado({
           onShift: (d) => apply(shiftStamp(doc, menuStamp.instanceId, d)), onEnd: () => apply(sendToEnd(doc, menuStamp.instanceId)),
           onNeighbor: (d) => apply(moveToNeighbor(doc, menuStamp.instanceId, d)),
           onRecipe: (recipe) => patch(menuStamp.instanceId, { recipe }), onRemove: () => remove(menuStamp.instanceId),
+          sendTargets: onSendTo && program ? sendTargets : [],
+          onSendTo: (toId) => {
+            if (!program || !onSendTo) return;
+            if (selectedId === menuStamp.instanceId) setSelectedId(null);
+            onSendTo(program.id, menuStamp.instanceId, toId);
+          },
         } : null} />
       <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
       {onEditProgram ? (

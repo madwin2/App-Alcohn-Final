@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowDownToLine, ArrowUp, Check, Minus, Plus, ScanSearch, Trash2, X } from 'lucide-react';
 import type { PreparationDocument, Recipe, StampPlacement } from '@/lib/programas/preparation';
-import { columnStamps, columnUsage, dueText, type StampInfo } from '@/lib/programas/mesa';
+import { columnStamps, columnUsage, dueText, soldText, type StampInfo } from '@/lib/programas/mesa';
 import { PASS_OUTCOME_LABEL, type PassOutcome } from '@/lib/fresa/passes';
 import { cn } from '@/lib/utils/cn';
 import { describeMecanizado } from '@/lib/pedidos/mecanizadoPersonalizado';
@@ -52,6 +52,16 @@ export function MesaInspector({ doc, stamp, sold, info, today, readOnly, grow, s
             vendido {sold.shortMm}×{sold.longMm} mm
             {changed ? <span className="text-sky-300"> · se fabrica {stamp.widthMm}×{stamp.heightMm}</span> : null}
           </p>
+          {(() => {
+            const sale = info ? soldText(info) : null;
+            if (!sale) return null;
+            return (
+              <p className="text-[13px] text-zinc-400" title="Meta: 72 h hábiles (3 días hábiles) desde la fecha de venta">
+                vendido el {sale.date}
+                {sale.delay ? <span className={sale.late ? 'text-red-300' : undefined}> · {sale.delay}</span> : null}
+              </p>
+            );
+          })()}
           {(() => { const due = info ? dueText(info, today) : null; return due ? <p className={cn('text-[13px]', due.urgent ? 'text-red-300' : 'text-zinc-400')}>{due.text}</p> : null; })()}
         </div>
         <button type="button" className={cn(PILL_GHOST, 'px-2')} onClick={onClose} aria-label="Cerrar el detalle (Esc)" title="Cerrar (Esc)"><X className="size-4" /></button>

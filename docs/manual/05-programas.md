@@ -5,7 +5,9 @@
 En `/dev/mesa-programas` podés probar la nueva mesa con datos de ejemplo; Aspire está simulado. El **imantado está siempre activo**: cada sello queda centrado y separado exactamente **8 mm** del siguiente.
 
 - Arrastrá un sello para ubicarlo antes o después de otro, o cambiarlo de planchuela. Los demás se acomodan y la vista previa muestra cómo quedarán.
+- Al elegir un sello, debajo de la medida vendida aparece la **fecha de venta** y cómo va contra la meta de **72 h** (3 días hábiles desde la venta, sin fines de semana ni feriados): «quedan 2 días hábiles», «hoy se cumplen las 72 h» o «atrasado 1 día hábil» en rojo.
 - Al cambiar el **largo de fabricación**, el diseño conserva su proporción y los sellos de abajo bajan o suben automáticamente. Lo vendido no cambia.
+- **Enviar a** (clic derecho sobre el sello): lo pasa a otro programa de la misma máquina que todavía no se hizo (ni bloqueado, ni en la máquina, ni fabricado). Sale de este programa y entra en el elegido.
 - **Subir** y **Bajar** cambian un puesto. **Al final** lo coloca justo debajo del último sello de esa planchuela.
 - **Quitar** cierra el hueco. **Deshacer/Rehacer** permite recuperar todo el acomodo anterior.
 - Si no entra o la planchuela está sin material, aparece un aviso y se conserva el armado anterior. Elegí otra medida o planchuela.

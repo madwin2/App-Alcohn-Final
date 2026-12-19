@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStamp, columnStamps, columnUsage, compareQueue, daysToDeadline, emptyDocument, fillFromQueue, mesaChecks, placeSources, reconcileMesa, mesaProgress, moveStamp, moveToNeighbor, neighborColumn, placementOptions, queueSection, reflowMesa, removeStamp, resizeStamp, sendToEnd, shiftStamp, updateStampGeometry, type MesaSource } from './mesa';
+import { addStamp, columnStamps, columnUsage, compareQueue, daysToDeadline, emptyDocument, fillFromQueue, mesaChecks, placeSources, reconcileMesa, mesaProgress, moveStamp, moveToNeighbor, neighborColumn, placementOptions, queueSection, reflowMesa, removeStamp, resizeStamp, sendToEnd, shiftStamp, updateStampGeometry, productionLateDays, soldText, type MesaSource } from './mesa';
 import { PREPARATION_RULES, buildExecutionPlan, validatePreparation, type PreparationDocument } from './preparation';
 
 const src = (id: string, w: number, h: number, extra: Partial<MesaSource> = {}): MesaSource => ({
@@ -351,5 +351,27 @@ describe('mesa: vencimiento para mostrar', () => {
     expect(dueText({ deadlineAt: '2026-10-28' }, today)).toEqual({ text: 'vence en 10 días', urgent: false });
     expect(dueText({ isPriority: true }, today)).toEqual({ text: 'prioritario', urgent: true });
     expect(dueText({}, today)).toBeNull();
+  });
+});
+
+describe('atraso respecto de las 72 h hábiles desde la venta', () => {
+  const sin = new Set<string>();
+  it('vendido el lunes: vence el jueves, el viernes va 1 día atrasado', () => {
+    expect(productionLateDays('2026-12-14', '2026-12-15', sin)).toBe(-2);
+    expect(productionLateDays('2026-12-14', '2026-12-17', sin)).toBe(0);
+    expect(productionLateDays('2026-12-14', '2026-12-18', sin)).toBe(1);
+  });
+  it('no cuenta fines de semana ni feriados', () => {
+    // Vendido el jueves 10: vie 11, lun 14, mar 15 → vence el martes.
+    expect(productionLateDays('2026-12-10', '2026-12-15', sin)).toBe(0);
+    expect(productionLateDays('2026-12-10', '2026-12-15', new Set(['2026-12-14']))).toBe(-1);
+    // Vendido el sábado: lun, mar, mié.
+    expect(productionLateDays('2026-12-12', '2026-12-16', sin)).toBe(0);
+  });
+  it('texto del panel', () => {
+    expect(soldText({ orderDate: '2026-12-14', productionLate: 2 })).toEqual({ date: '14/12', delay: 'atrasado 2 días hábiles', late: true });
+    expect(soldText({ orderDate: '2026-12-14', productionLate: -1 })).toEqual({ date: '14/12', delay: 'quedan 1 día hábil', late: false });
+    expect(soldText({ orderDate: '2026-12-14', productionLate: 0 })?.delay).toBe('hoy se cumplen las 72 h');
+    expect(soldText({})).toBeNull();
   });
 });
