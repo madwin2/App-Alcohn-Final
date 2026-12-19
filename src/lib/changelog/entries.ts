@@ -1858,7 +1858,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
       {
         heading: 'Enviar un sello a otro programa',
-        body: 'Clic derecho sobre un sello de la mesa → «Enviar a» y elegís otro programa de esa máquina que todavía no se hizo. El sello sale de uno y entra en el otro.',
+        body: 'Clic derecho sobre un sello de la mesa → «Enviar a» y elegís otro programa que todavía no se hizo, de esa máquina o de la otra (Chica ↔ Grande) si el sello entra. Sale de uno y entra en el otro.',
         icon: Layers,
       },
     ],

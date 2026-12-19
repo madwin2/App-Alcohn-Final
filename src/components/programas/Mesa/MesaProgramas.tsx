@@ -18,6 +18,7 @@ import {
 import { getBroncePiezasUtiles } from '@/lib/supabase/services/bronceStock.service';
 import { getEligibleStamps } from '@/lib/supabase/services/programs.service';
 import { fetchFeriados } from '@/lib/supabase/services/gastosAuto.service';
+import { isPlanchuelaEligibleForMachine } from '@/lib/programas/material';
 import type { usePrograms } from '@/lib/hooks/usePrograms';
 import type { FabricationState, Program, ProgramStamp } from '@/lib/types/index';
 import { todayArgentinaDateKey } from '@/lib/utils/argentinaDate';
@@ -257,6 +258,15 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
     }
   };
 
+  /** Máquinas donde entra un sello ya programado: la misma regla de tamaño que valida el servidor. */
+  const sendMachinesFor = useCallback((selloId: string) => {
+    const s = programs.flatMap((p) => p.stamps).find((x) => x.id === selloId);
+    if (!s) return [];
+    const dims = { anchoRealCm: s.anchoRealCm ?? null, largoRealCm: s.largoRealCm ?? null, anchoFabricacionMm: s.fabricationWidthMm ?? null,
+      largoFabricacionMm: s.fabricationHeightMm ?? null, tipoPlanchuela: s.tipoPlanchuela ?? null };
+    return MACHINES.filter((m) => isPlanchuelaEligibleForMachine(m, dims));
+  }, [programs]);
+
   /** «Enviar a»: saca el sello de este programa y lo suma a otro que todavía no se fabricó. */
   const onSendTo = async (fromId: string, instanceId: string, toId: string) => {
     const prev = loaded[fromId]?.draft;
@@ -267,7 +277,13 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
     setDraft(fromId, removeStamp(prev, instanceId));
     try {
       await api.removeStamp(fromId, selloId, { restoreMode: 'PREVIOUS' });
-      await api.addStamps(toId, [selloId]);
+      try {
+        await api.addStamps(toId, [selloId]);
+      } catch (e) {
+        // No entró (p. ej. la planchuela llena): vuelve al programa de donde salió.
+        await api.addStamps(fromId, [selloId]).catch(() => undefined);
+        throw e;
+      }
       const to = mesaPrograms.find((p) => p.id === toId);
       toast({ title: `${stamp.name} pasó a ${to?.name ?? 'el otro programa'}` });
     } catch (e) {
@@ -482,6 +498,7 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
         checking={checking || (!!program && !current)}
         onChange={(id, doc) => void onChange(id, doc)}
         onSendTo={(from, instanceId, to) => void onSendTo(from, instanceId, to)}
+        sendMachinesFor={sendMachinesFor}
         onSave={onSave}
         onAspire={(id) => void onAspire(id)}
         onFabricated={(id, states) => void onFabricated(id, states)}

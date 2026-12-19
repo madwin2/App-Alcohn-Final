@@ -77,7 +77,7 @@ export function StampContextMenu({ at, actions, onClose }: { at: { x: number; y:
                   className={cn(FOCUS, 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-foreground/90 hover:bg-white/[0.08] focus-visible:bg-white/[0.08]')}>
                   <span className="min-w-0 flex-1 truncate">{t.label}</span><span className="shrink-0 text-[12px] text-zinc-500">{t.detail}</span>
                 </button>
-              )) : <p className="px-2.5 py-1.5 text-[12px] text-zinc-400">No hay otros programas sin hacer en esta máquina.</p>}
+              )) : <p className="px-2.5 py-1.5 text-[12px] text-zinc-400">No hay otros programas sin hacer donde entre este sello.</p>}
             </div>
           ) : null}
         </div>

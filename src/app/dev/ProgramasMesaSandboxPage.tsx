@@ -108,6 +108,10 @@ export default function ProgramasMesaSandboxPage() {
               retocar: states.filter((x) => x.state === 'RETOCAR').length, rehacer: states.filter((x) => x.state === 'REHACER').length } }))}
             checking={checking}
             onChange={(id, doc) => updateProgram(id, (p) => ({ ...p, doc }))}
+            sendMachinesFor={(selloId) => {
+              const source = state.queue.find((q) => q.id === selloId);
+              return source ? MACHINES.filter((m) => fitsMachine({ ...emptyDocument('x', m), columns: state.setups[m].columns }, source)) : [];
+            }}
             onSendTo={(from, instanceId, to) => setState((s) => {
               const fromP = s.programs.find((p) => p.id === from), stamp = fromP?.doc.stamps.find((x) => x.instanceId === instanceId);
               const source = s.queue.find((q) => q.id === stamp?.selloId);
