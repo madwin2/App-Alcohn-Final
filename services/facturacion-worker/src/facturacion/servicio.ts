@@ -7,6 +7,8 @@
  *   FACTURAR_DESDE (default 2027-01-02T00:00:00-03:00)  → solo ventas hechas desde esa fecha
  *   TANDA_HORA (default 21, hora Argentina)            → cuándo se arma la tanda diaria
  *   TANDA_MAX_VENTAS (solo pruebas)                     → tope de ventas por tanda
+ *   ENVIAR_FACTURAS_WHATSAPP=true, BOT_WEBHOOK_TOKEN,   → mandar la factura por el bot (aviso factura_emitida)
+ *   BOT_WEBHOOK_URL (default http://127.0.0.1:3000/webhook/pedido)
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import WebSocket from 'ws';

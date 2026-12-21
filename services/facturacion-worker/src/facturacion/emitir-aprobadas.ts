@@ -10,6 +10,7 @@ import { calcularImportes, hoyArgentina, type Linea } from '../domain/comprobant
 import { urlQr } from '../domain/qr.js';
 import { generarFacturaPdf } from '../pdf/factura-pdf.js';
 import { log, type ServicioConfig } from './servicio.js';
+import { enviarFactura } from './enviar-factura.js';
 
 type FacturaAprobada = {
   id: string;
@@ -97,6 +98,7 @@ async function emitirUna(s: ServicioConfig, cfg: ArcaConfig, f: FacturaAprobada)
       if (error) log(`⚠ factura ${f.id} EMITIDA (N° ${r.numero}, CAE ${r.cae}) pero no se pudo guardar:`, error.message);
       log(`factura ${f.id} emitida: tipo ${f.tipo_comprobante} N° ${pv}-${r.numero}`);
       await guardarPdf(s, cfg, f, { numero: r.numero, cae: r.cae, caeVto, fecha, pv, importes });
+      await enviarFactura(s, f.id).catch((e) => log(`factura ${f.id}: no se pudo enviar por WhatsApp:`, e instanceof Error ? e.message : e));
       return true;
     }
 

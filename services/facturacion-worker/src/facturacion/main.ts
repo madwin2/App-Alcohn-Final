@@ -8,6 +8,7 @@
  */
 import { banner, loadConfig } from '../config.js';
 import { emitirAprobadas } from './emitir-aprobadas.js';
+import { envioHabilitado, enviarPendientes } from './enviar-factura.js';
 import { cargarServicio, log } from './servicio.js';
 import { correrTanda } from './tanda.js';
 
@@ -28,6 +29,16 @@ async function tanda() {
     log('tanda:', JSON.stringify(r));
   } catch (err) {
     log('tanda falló:', err instanceof Error ? err.message : err);
+  }
+  await reenviar();
+}
+
+async function reenviar() {
+  try {
+    const n = await enviarPendientes(s);
+    if (n) log(`facturas reenviadas por WhatsApp: ${n}`);
+  } catch (err) {
+    log('reenvío por WhatsApp falló:', err instanceof Error ? err.message : err);
   }
 }
 
@@ -56,7 +67,9 @@ if (process.argv.includes('--tanda')) {
 }
 
 log(banner(cfg));
+log(`envío por WhatsApp: ${envioHabilitado() ? 'activo' : 'apagado (ENVIAR_FACTURAS_WHATSAPP)'}`);
 await emitirPendientes();
+await reenviar();
 agendarTanda();
 
 // Emitir apenas se aprueba una factura.
