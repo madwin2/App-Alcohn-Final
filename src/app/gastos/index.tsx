@@ -46,6 +46,10 @@ import { loadGastosMensualesIntoCache, upsertGastosMensualesMerged } from '@/lib
 import { GastosAutoCard } from '@/components/gastos/GastosAutoCard';
 import { GastosRecurrentesCard } from '@/components/gastos/GastosRecurrentesCard';
 import { useGastosAuto } from '@/lib/hooks/useGastosAuto';
+import { useParametrosFiscales } from '@/lib/hooks/useParametrosFiscales';
+import { ImpuestosIvaCard } from '@/components/gastos/ImpuestosIvaCard';
+import { ComprasCard } from '@/components/gastos/ComprasCard';
+import { RUBROS_IVA, mesInicioRI, type RubroIvaKey } from '@/lib/fiscal/parametrosFiscales';
 
 export type { VariableCostsState };
 
@@ -251,6 +255,12 @@ export default function GastosPage() {
 
   const isAllowed = user?.email?.toLowerCase() === ALLOWED_EMAIL;
   const gastosAuto = useGastosAuto(isAllowed);
+  const fiscal = useParametrosFiscales(isAllowed);
+  const esMesRI = selectedMonth >= mesInicioRI(fiscal.params);
+  const subFacturaA = (key: string): string | undefined =>
+    RUBROS_IVA.some((r) => r.key === key) && fiscal.params.rubrosFacturaA[key as RubroIvaKey]
+      ? 'Factura A · cargá lo pagado, Economía separa el IVA'
+      : undefined;
 
   const appUserIdSet = useMemo(() => new Set(approvedUsers.map((u) => u.id)), [approvedUsers]);
 
@@ -857,19 +867,33 @@ export default function GastosPage() {
               {FIXED_MONTO_ROWS.map(({ key, label }) => (
                 <FilaMonto
                   key={key}
-                  label={label}
+                  label={key === 'monotributos' && esMesRI ? 'Monotributos de Juli y Fede' : label}
+                  sub={
+                    key === 'monotributos' && esMesRI
+                      ? 'Desde enero solo los de ellos: el tuyo pasa a autónomos'
+                      : subFacturaA(key as string)
+                  }
                   value={Number(bundle.fixed[key]) || 0}
                   onChange={(n) => updateFixed({ [key]: n } as Partial<FixedCostsMonth>)}
                   pagado={!!bundle.pagos?.fixed?.[key as string]}
                   onPagadoChange={(v) => setPagadoFijo(key as string, v)}
                 />
               ))}
+              {esMesRI ? (
+                <FilaMonto
+                  label="Autónomos (tuyo)"
+                  sub="Se cambia en IVA e impuestos · Economía lo suma solo"
+                  value={fiscal.params.autonomosMensual}
+                  soloLectura
+                />
+              ) : null}
             </Grupo>
             <Grupo titulo="Servicios" total={formatArsCorto(SERVICIO_ROWS.reduce((s, r) => s + (Number(bundle.fixed[r.key]) || 0), 0))}>
               {SERVICIO_ROWS.map(({ key, label }) => (
                 <FilaMonto
                   key={key}
                   label={label}
+                  sub={subFacturaA(key as string)}
                   value={Number(bundle.fixed[key]) || 0}
                   onChange={(n) => updateFixed({ [key]: n } as Partial<FixedCostsMonth>)}
                   pagado={!!bundle.pagos?.fixed?.[key as string]}
@@ -891,7 +915,7 @@ export default function GastosPage() {
                   <FilaMonto
                     key={f.key}
                     label={f.label}
-                    sub={pistaExtra(f.key)}
+                    sub={pistaExtra(f.key) ?? subFacturaA(f.key)}
                     value={Number(bundle.extras[f.key]) || 0}
                     onChange={(n) => updateExtras({ [f.key]: n } as Partial<ExtrasMonth>)}
                     pagado={!!bundle.pagos?.extras?.[f.key]}
@@ -922,6 +946,20 @@ export default function GastosPage() {
             </Panel>
           </div>
         </div>
+
+        {/* ---------- Compras e IVA ---------- */}
+        <ComprasCard mes={selectedMonth} etiquetaMes={etiquetaMesSeleccionado} />
+        <ImpuestosIvaCard
+          params={fiscal.params}
+          effectiveFrom={fiscal.effectiveFrom}
+          sinTabla={fiscal.sinTabla}
+          loading={fiscal.loading}
+          nombresSueldos={bundle.fixed.sueldos.map((s) => s.nombre).filter(Boolean)}
+          onGuardar={async (p) => {
+            await fiscal.guardar(p);
+            toast({ title: 'Parámetros de IVA e impuestos guardados' });
+          }}
+        />
 
         {/* ---------- Costos de fabricación ---------- */}
         <Panel>

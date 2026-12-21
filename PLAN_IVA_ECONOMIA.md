@@ -1,6 +1,7 @@
 # Diseño — IVA, impuestos, Economía y precio de los sellos (Responsable Inscripto)
 
 **Estado (2026-12-17)**: borrador para pensar. **No se programa nada** hasta que el dueño y el contador lo revisen (pedido del dueño: "pensarlo a fondo, no hacerlo a medias").
+**Plan general (vale por encima de este)**: [`PLAN_ENERO_2027.md`](PLAN_ENERO_2027.md).
 **Relacionado**: [`PLAN_FACTURACION_ARCA.md`](PLAN_FACTURACION_ARCA.md) (cómo se emiten las facturas) · [preguntas de facturación](docs/14-open-questions/facturacion.md) · POL-109, POL-110.
 
 > ⚠️ Los porcentajes de impuestos marcados **(supuesto)** son para que la cuenta se entienda. Los reales los da el contador.
@@ -205,7 +206,7 @@ Datos reales de la app (pedidos de venta de noviembre + Gastos + gastos automát
 - **Hasta 2027-01-01**: ventas por el monotributo de la hermana → en Economía venta neta = venta final (no hay IVA).
 - **Desde 2027-01-02**: venta neta = final ÷ 1,21.
 - Para comparar meses, los gráficos y la tabla anual usan **siempre venta neta**. Los meses viejos quedan igual (no tenían IVA).
-- **Pedidos señados en diciembre y cobrados en enero**: ¿el restante se factura por Alcohn con IVA? ¿A qué precio? (pregunta).
+- **Pedidos señados en diciembre y cobrados en enero**: **no los factura Alcohn** (dueño, 2026-12-21: solo se facturan las ventas hechas desde el 2-ene; ver `PLAN_ENERO_2027.md` D16).
 - Los costos de compras de diciembre con Factura A ya son crédito fiscal (saldo a favor para enero).
 
 ---

@@ -39,7 +39,7 @@ Un comprobante por fila (Factura A/B, Nota de crédito/débito A/B) y su estado 
 | Grupo | Campos | Notas |
 |---|---|---|
 | Vínculos | `orden_id`, `cliente_id`, `comprobante_asociado_id` | `orden_id` con **ON DELETE RESTRICT**: un pedido facturado no se puede borrar (se anula con nota de crédito). |
-| Idempotencia | `clave_idempotencia` (única), `parte_pedido` | `parte_pedido`: `senia` · `restante` · `total` · `ajuste` · `otro`. Una sola factura activa por pedido y parte (índice único): no se factura dos veces la seña ni el restante (POL-101). |
+| Idempotencia | `clave_idempotencia` (única), `parte_pedido` | `parte_pedido`: `senia` · `restante` · `total` · `ajuste` · `otro`. Una sola factura activa por pedido y parte (índice único): no se factura dos veces la seña ni el restante. ⚠️ Desde 2026-12-21 es **una factura por venta** (POL-101): la parte normal pasa a ser `total`; revisar este diseño antes de aplicar la migración. |
 | Comprobante | `ambiente`, `tipo_comprobante`, `punto_venta`, `numero`, `fecha`, `concepto` | `numero` lo asigna el worker al emitir. Único por ambiente/PV/tipo. |
 | Receptor (copia) | `receptor_doc_tipo`, `receptor_doc_numero`, `receptor_nombre`, `receptor_condicion_iva_id`, `receptor_domicilio`, `condicion_venta` | Copia al momento de facturar: si el cliente cambia después, la factura no. |
 | Ítems (copia) | `items` (jsonb), `importe_neto`, `importe_iva`, `importe_total`, `detalle_iva` | CHECK: neto + IVA = total. |

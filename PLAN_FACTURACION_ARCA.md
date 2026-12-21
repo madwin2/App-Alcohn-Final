@@ -1,5 +1,7 @@
 # Plan — Facturación electrónica con ARCA (Responsable Inscripto)
 
+**Plan general (2026-12-21, vale por encima de este)**: [`PLAN_ENERO_2027.md`](PLAN_ENERO_2027.md).
+
 **Estado (2026-12-02)**: conexión técnica lista en homologación y **en producción** (VPS, PV 4, certificado vigente hasta 2028-12-01; emisión real bloqueada hasta la primera factura acordada). PDF diseñado. Tablas diseñadas sin aplicar; la app va al final (POL-103).
 **Contexto**: desde el 2026-12-01 Alcohn es **Responsable Inscripto**. Antes emitía Factura C a mano y solo cuando el cliente la pedía ([Q-EMP-005](docs/14-open-questions/empresa.md)). Las preguntas que faltan responder están en [`docs/14-open-questions/facturacion.md`](docs/14-open-questions/facturacion.md) (Q-FAC-001…).
 
@@ -126,6 +128,7 @@ Otros casos a definir: **envío** cobrado por Alcohn (Correo) se factura junto; 
 
 - **Fase 2 en curso**: tabla `facturas` + datos fiscales del cliente + PDF de Alcohn. Datos fiscales en **tabla aparte** (`clientes_fiscales`, con RLS) y no como columnas de `clientes`, que no tiene RLS → [entidad](docs/05-data/entidades/factura.md).
 - **Facturación automática**: es el objetivo, pero **todavía no**: hay cobros que entran en la cuenta de la hermana (Q-FAC-012).
+- **Flujo decidido (dueño, 2026-12-21)**: los vendedores registran como siempre; cuando la venta llega a **Despachado / Seguimiento Enviado**, un proceso por tandas toma esas ventas, separa las que se transfirieron a la cuenta de Alcohn (las de la cuenta de la hermana no se facturan), pide CUIT/DNI por WhatsApp a quien no lo tenga, emite y manda la factura por el bot. Todos los clientes se identifican (CUIT o DNI, pedido junto con el mail). Cyprea no factura; los sellos de lacre de la app sí. El contador toma todo de ARCA. El **bot revisa en la conversación** del cliente a qué cuenta fueron sus transferencias; después carga los datos de facturación, emite, guarda y envía la factura. **Una factura por venta** (reemplaza seña + restante de POL-101).
 - **Conciliación con el banco**: más adelante.
 - **Envío por WhatsApp o mail**: a definir cuál conviene; todavía no.
 

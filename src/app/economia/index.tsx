@@ -96,6 +96,11 @@ import {
 } from '@/lib/gastos/monthlyEconomiaCosts';
 import { Banknote, ChevronDown, CircleDollarSign, HelpCircle, Wallet } from 'lucide-react';
 import { itemCuentaComoVenta, ordenCuentaComoVenta } from '@/lib/pedidos/tipoPedido';
+import { useParametrosFiscales } from '@/lib/hooks/useParametrosFiscales';
+import { ventaLlevaIva } from '@/lib/fiscal/parametrosFiscales';
+import { fetchBronceConsumoPorMes } from '@/lib/supabase/services/fiscal.service';
+import { ResultadoIvaPanel, type MesFiscalBase } from '@/components/economia/ResultadoIvaPanel';
+import { CalculadoraPreciosPanel } from '@/components/economia/CalculadoraPreciosPanel';
 
 const ALLOWED_EMAIL = 'julian.475@hotmail.com';
 
@@ -393,6 +398,19 @@ export default function EconomiaPage() {
   const { toast } = useToast();
   const isAllowed = user?.email?.toLowerCase() === ALLOWED_EMAIL;
   const gastosAuto = useGastosAuto(isAllowed);
+  const fiscal = useParametrosFiscales(isAllowed);
+  const [bronceMes, setBronceMes] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!isAllowed) return;
+    let cancel = false;
+    const desde = new Date(Date.now() - 400 * 24 * 3600 * 1000).toISOString();
+    fetchBronceConsumoPorMes(desde)
+      .then((m) => !cancel && setBronceMes(m))
+      .catch(() => !cancel && setBronceMes({}));
+    return () => {
+      cancel = true;
+    };
+  }, [isAllowed]);
 
   useEffect(() => {
     if (!authLoading && isAllowed) {
@@ -778,6 +796,37 @@ export default function EconomiaPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthly, gastosStorageTick]);
+
+  /** Base de la hoja «Resultado con IVA» y de la calculadora: ventas con/sin IVA y por link, por mes. */
+  const mesesFiscales = useMemo<MesFiscalBase[]>(() => {
+    const gastosPorMes = sumarGastosAutoAMeses(loadAllMonthlyCosts(), gastosAuto.porMes);
+    const extra = new Map<string, { conIva: number; linkWeb: number }>();
+    for (const order of orders) {
+      if (!ordenCuentaComoVenta(order)) continue;
+      const key = orderBusinessMonthKey(order);
+      const valor = Number(order.totalValue || 0) + economiaEnvioImputadoArs(order, shippingCostByOrderId);
+      const fecha = order.createdAt ? toArgentinaDateKey(order.createdAt) : String(order.orderDate || '').slice(0, 10);
+      const e = extra.get(key) ?? { conIva: 0, linkWeb: 0 };
+      if (fecha && ventaLlevaIva(fecha, fiscal.params)) e.conIva += valor;
+      const metodo = String(order.metodoPago || '').toLowerCase();
+      if (order.origen === 'Web' && (metodo.includes('openpay') || metodo.includes('mercado'))) e.linkWeb += valor;
+      extra.set(key, e);
+    }
+    return monthly.map((row) => {
+      const e = extra.get(row.key) ?? { conIva: 0, linkWeb: 0 };
+      return {
+        key: row.key,
+        label: row.label,
+        ventas: { ventasFinal: row.ventasBrutas, ventasConIva: e.conIva, ventasLinkWeb: e.linkWeb, sellos: row.sellos },
+        fabricacion: row.costosVentas,
+        regalosPruebasGarantias: row.costoRegalos + row.costoPruebas + row.costoGarantias,
+        bundle: getBundleForMonth(gastosPorMes, row.key),
+        resumen: row.fuenteResumen,
+        bronceNeto: bronceMes[row.key] ?? 0,
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monthly, orders, shippingCostByOrderId, gastosAuto.porMes, fiscal.params, gastosStorageTick, bronceMes]);
 
   /** Ventas por día del mes en curso (mismo criterio que P&L mensual: valor + envío imputado). */
   const ventasPorDiaMes = useMemo(() => {
@@ -1392,6 +1441,8 @@ export default function EconomiaPage() {
                   { value: 'productos', label: 'Productos' },
                   { value: 'resultados', label: 'Resultados por mes' },
                   { value: 'anual', label: 'Por año' },
+                  { value: 'iva', label: 'Resultado con IVA' },
+                  { value: 'precios', label: 'Calculadora de precios' },
                 ].map((t) => (
                   <TabsTrigger
                     key={t.value}
@@ -2041,6 +2092,26 @@ export default function EconomiaPage() {
                 </div>
               </Panel>
             </div>
+          </TabsContent>
+
+          {/* ================= Resultado con IVA ================= */}
+          <TabsContent value="iva">
+            <ResultadoIvaPanel
+              meses={mesesFiscales}
+              params={fiscal.params}
+              sinTabla={fiscal.sinTabla}
+              mesActual={currentMonthKey}
+            />
+          </TabsContent>
+
+          {/* ================= Calculadora de precios ================= */}
+          <TabsContent value="precios">
+            <CalculadoraPreciosPanel
+              meses={mesesFiscales}
+              orders={orders}
+              params={fiscal.params}
+              mesActual={currentMonthKey}
+            />
           </TabsContent>
         </Tabs>
       </div>
