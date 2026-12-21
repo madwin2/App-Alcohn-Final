@@ -47,6 +47,7 @@ export type ArcaConfig = {
   timeoutMs: number;
   wsaaUrl: string;
   wsfeUrl: string;
+  padronUrl: string;
   taDir: string;
   artifactsDir: string;
   emisor: Emisor;
@@ -76,6 +77,7 @@ export function loadConfig(): ArcaConfig {
     timeoutMs: e.ARCA_TIMEOUT_MS,
     wsaaUrl: ENDPOINTS[e.ARCA_ENV].wsaa,
     wsfeUrl: ENDPOINTS[e.ARCA_ENV].wsfe,
+    padronUrl: ENDPOINTS[e.ARCA_ENV].padron,
     taDir: path.join(workerRoot, '.ta'),
     artifactsDir: path.join(workerRoot, 'artifacts'),
     emisor: {

@@ -395,6 +395,7 @@ Ninguna que trabe. La ganancia buscada y el volumen se prueban en la calculadora
 | C8 | Pago mixto (venta de enero con parte a cada cuenta): ¿se factura solo lo que entró a Alcohn? | Va como «sin confirmar» |
 | C9 | Observación 10217 de ARCA (transición desde Monotributo) | Se revisa en la primera Factura A real |
 | C10 | Plazo para la fecha de la factura (bienes): ¿hasta 5 días? | Se factura el mismo día de la tanda |
+| C11 | A un cliente **monotributista** (según ARCA), ¿Factura A o B? | Sale B, informando "Monotributo" como condición del receptor |
 
 ---
 

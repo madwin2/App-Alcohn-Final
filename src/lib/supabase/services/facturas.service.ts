@@ -39,6 +39,8 @@ export type Factura = {
   descartadaMotivo: string | null;
   cae: string | null;
   errorMensaje: string | null;
+  /** Lo que verificó el servicio (p. ej. CUIT en ARCA). */
+  notas: string | null;
   pdfPath: string | null;
   enviadaAt: string | null;
   createdAt: string;
@@ -90,6 +92,7 @@ function mapFactura(r: Record<string, any>): Factura {
     descartadaMotivo: r.descartada_motivo,
     cae: r.cae,
     errorMensaje: r.error_mensaje,
+    notas: r.notas ?? null,
     pdfPath: r.pdf_path,
     enviadaAt: r.enviada_at,
     createdAt: r.created_at,

@@ -10,6 +10,7 @@
     "arca:login": "tsx src/scripts/cli-login.ts",
     "arca:parametros": "tsx src/scripts/cli-parametros.ts",
     "arca:ultimo": "tsx src/scripts/cli-ultimo.ts",
+    "arca:padron": "tsx src/scripts/cli-padron.ts",
     "arca:consultar": "tsx src/scripts/cli-consultar.ts",
     "arca:emitir-prueba": "tsx src/scripts/cli-emitir-prueba.ts",
     "pdf:muestra": "tsx src/scripts/cli-pdf-muestra.ts",

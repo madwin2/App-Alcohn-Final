@@ -17,6 +17,7 @@ import {
   type DatosFiscales,
 } from './reglas.js';
 import { log, type ServicioConfig } from './servicio.js';
+import { verificarReceptor } from './verificar-cuit.js';
 
 type Orden = {
   id: string;
@@ -99,7 +100,7 @@ async function proponerFactura(s: ServicioConfig, o: Orden, cuentas: CuentaCobro
     o.cliente_id
       ? s.app
           .from('clientes_fiscales')
-          .select('doc_tipo, doc_numero, razon_social, condicion_iva_id, domicilio')
+          .select('doc_tipo, doc_numero, razon_social, condicion_iva_id, domicilio, fuente, updated_at')
           .eq('cliente_id', o.cliente_id)
           .eq('es_predeterminado', true)
           .maybeSingle()
@@ -153,6 +154,13 @@ async function proponerFactura(s: ServicioConfig, o: Orden, cuentas: CuentaCobro
   if (receptor && receptor.docTipo !== DOC_TIPO.CUIT && receptor.condicionIvaId === CONDICION_IVA_RECEPTOR.RESPONSABLE_INSCRIPTO) {
     receptor = { ...receptor, condicionIvaId: CONDICION_IVA_RECEPTOR.CONSUMIDOR_FINAL };
   }
+  // Con CUIT: ARCA dice el nombre y la condición de IVA (A o B). No se confía en lo que declaró el cliente.
+  let notaReceptor: string | null = null;
+  if (decision.cuenta !== 'hermana') {
+    const v = await verificarReceptor(s, o.cliente_id, receptor, fiscal?.fuente === 'padron' ? fiscal.updated_at : null);
+    receptor = v.receptor;
+    notaReceptor = v.nota;
+  }
 
   const estado = decision.cuenta === 'hermana' ? 'descartada' : receptor ? 'propuesta' : 'esperando_datos';
   const { data: factura, error: eF } = await s.app
@@ -178,6 +186,7 @@ async function proponerFactura(s: ServicioConfig, o: Orden, cuentas: CuentaCobro
       cuenta_detalle: decision.detalle,
       estado,
       descartada_motivo: estado === 'descartada' ? 'Pagó a la cuenta de Catalina Moreno (no se factura)' : null,
+      notas: notaReceptor,
     })
     .select('id')
     .single();

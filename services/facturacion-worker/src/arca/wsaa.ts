@@ -73,7 +73,7 @@ const PISTAS_WSAA: [RegExp, string][] = [
   [/cms\.cert\.expired/i, 'El certificado venció: generar un CSR nuevo y renovarlo en ARCA.'],
   [/cms\.cert\.invalid/i, 'Certificado inválido. Si dice "fecha de generación posterior", revisar el reloj de esta máquina.'],
   [/cms\.bad|cms\.sign/i, 'La firma no coincide: ¿la clave privada (.key) es la que generó este certificado?'],
-  [/coe\.notAuthorized/i, 'El certificado no está autorizado para "wsfe": asociarlo en el Administrador de Relaciones (o en WSASS en homologación).'],
+  [/coe\.notAuthorized/i, 'El certificado no está autorizado para este servicio (wsfe o ws_sr_constancia_inscripcion): asociarlo en el Administrador de Relaciones (o en WSASS en homologación).'],
   [/xml\.generationTime|xml\.expirationTime/i, 'Problema de hora: sincronizar el reloj de esta máquina.'],
 ];
 

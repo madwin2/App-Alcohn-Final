@@ -11,6 +11,9 @@ import { urlQr } from '../domain/qr.js';
 import { generarFacturaPdf } from '../pdf/factura-pdf.js';
 import { log, type ServicioConfig } from './servicio.js';
 import { enviarFactura } from './enviar-factura.js';
+import { consultarCuit } from '../arca/padron.js';
+import { CBTE_TIPO, DOC_TIPO } from '../domain/comprobante.js';
+import { tipoComprobante } from './reglas.js';
 
 type FacturaAprobada = {
   id: string;
@@ -51,7 +54,39 @@ export async function emitirAprobadas(s: ServicioConfig, cfg: ArcaConfig): Promi
   return emitidas;
 }
 
+/**
+ * Último control antes de emitir una factura con CUIT (por si Julián lo cargó a mano en la pantalla):
+ * ARCA define nombre y condición de IVA. Devuelve false si el CUIT no sirve (queda en error).
+ */
+async function controlarCuit(s: ServicioConfig, cfg: ArcaConfig, f: FacturaAprobada): Promise<boolean> {
+  if (f.receptor_doc_tipo !== DOC_TIPO.CUIT) return true;
+  let c;
+  try {
+    c = await consultarCuit(cfg, f.receptor_doc_numero);
+  } catch (err) {
+    log(`factura ${f.id}: no se pudo verificar el CUIT en ARCA, se emite con los datos cargados:`, err instanceof Error ? err.message.split('\n')[0] : err);
+    return true;
+  }
+  if (c.estado === 'invalido') {
+    await s.app.from('facturas').update({ estado: 'error', error_mensaje: `CUIT ${c.cuit}: ${c.motivo}. Corregí el dato y volvé a aprobar.` }).eq('id', f.id);
+    return false;
+  }
+  const tipo = tipoComprobante({ docTipo: DOC_TIPO.CUIT, docNumero: c.cuit, nombre: c.nombre, condicionIvaId: c.condicionIvaId, domicilio: c.domicilio });
+  if (tipo !== f.tipo_comprobante || c.condicionIvaId !== f.receptor_condicion_iva_id || c.nombre !== f.receptor_nombre) {
+    const domicilio = c.domicilio ?? f.receptor_domicilio;
+    await s.app
+      .from('facturas')
+      .update({ tipo_comprobante: tipo, receptor_condicion_iva_id: c.condicionIvaId, receptor_nombre: c.nombre, receptor_domicilio: domicilio })
+      .eq('id', f.id)
+      .eq('estado', 'aprobada');
+    log(`factura ${f.id}: datos corregidos según ARCA (${c.condicionTexto}, Factura ${tipo === CBTE_TIPO.FACTURA_A ? 'A' : 'B'})`);
+    Object.assign(f, { tipo_comprobante: tipo, receptor_condicion_iva_id: c.condicionIvaId, receptor_nombre: c.nombre, receptor_domicilio: domicilio });
+  }
+  return true;
+}
+
 async function emitirUna(s: ServicioConfig, cfg: ArcaConfig, f: FacturaAprobada): Promise<boolean> {
+  if (!(await controlarCuit(s, cfg, f))) return false;
   // Tomar la factura: solo si sigue aprobada (evita emitir dos veces si corren dos procesos).
   const { data: tomada, error: eT } = await s.app
     .from('facturas')

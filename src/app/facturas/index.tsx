@@ -118,7 +118,7 @@ function EditorReceptor({ f, onGuardar, onCancelar }: { f: Factura; onGuardar: (
         </Button>
       </div>
       <p className="text-xs text-muted-foreground md:col-span-12">
-        Con CUIT de Responsable Inscripto sale Factura A; el resto, B. Queda guardado en el cliente para las próximas compras.
+        Con CUIT, antes de emitir se consulta en ARCA: el nombre y la condición de IVA salen de ahí (Responsable Inscripto → Factura A; el resto, B). Queda guardado en el cliente para las próximas compras.
       </p>
     </div>
   );
@@ -295,6 +295,11 @@ export default function FacturasPage() {
                         ) : (
                           <CuentaEstado f={f} />
                         )}
+                        {f.notas && ['propuesta', 'esperando_datos', 'aprobada'].includes(f.estado) ? (
+                          <p className={`mt-0.5 truncate text-xs ${/verificado/i.test(f.notas) ? 'text-muted-foreground' : 'text-amber-300'}`} title={f.notas}>
+                            {f.notas}
+                          </p>
+                        ) : null}
                       </div>
                       <div className="ml-auto flex flex-wrap items-center gap-2">
                         <Button type="button" variant="ghost" className="h-8 rounded-full px-3 text-xs" onClick={() => setAbierta(abierta === f.id ? null : f.id)}>

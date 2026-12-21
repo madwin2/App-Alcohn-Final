@@ -58,8 +58,8 @@ Content-Type: application/json
 
 Simple: en el mismo paso en que Francisco pide el **mail** (hoy en `agente-ventas/envio_datos.js`, datos del cliente), pedir también **CUIT o DNI** para la factura.
 
-- Texto sugerido: *"Pasame también tu CUIT (si necesitás factura A) o tu DNI, que lo usamos para hacerte la factura."*
-- Si da **CUIT**: preguntar una sola vez *"¿Necesitás factura A?"* → sí = Responsable Inscripto, no = consumidor final.
+- Texto sugerido: *"Pasame también tu CUIT o tu DNI, que lo usamos para hacerte la factura."*
+- **No preguntar** si necesita factura A ni su condición de IVA, y **no consultar ARCA**: el servicio de facturación chequea el CUIT en ARCA y de ahí saca el nombre, el domicilio y si corresponde Factura A (Responsable Inscripto) o B (monotributista, exento, consumidor final).
 - Validar: DNI = 7 u 8 dígitos; CUIT = 11 dígitos con dígito verificador correcto (si no cierra, pedir que lo revise).
 - **Guardarlo** en la base de la app, tabla `clientes_fiscales` (el cliente ya existe en `clientes`; buscarlo por teléfono como hoy):
 
@@ -71,14 +71,14 @@ await alcohn.from('clientes_fiscales').upsert({
   doc_tipo: esCuit ? 80 : 96,            // 80 CUIT · 96 DNI
   doc_numero: soloDigitos,                // sin guiones ni puntos
   razon_social: nombreYApellido,          // o la razón social si la dio
-  condicion_iva_id: facturaA ? 1 : 5,     // 1 Responsable Inscripto · 5 Consumidor final
+  condicion_iva_id: 5,                    // siempre 5: con CUIT, ARCA la corrige sola
   domicilio: domicilioSiLoTenes ?? null,
   fuente: 'bot',
   es_predeterminado: true,
 }, { onConflict: 'cliente_id,doc_numero' });
 ```
 
-- Con eso alcanza: la factura toma esos datos sola. **No hace falta** ningún mensaje aparte para pedir datos después.
+- Con eso alcanza: la factura toma esos datos sola (si es CUIT, los completa con lo que dice ARCA). **No hace falta** ningún mensaje aparte para pedir datos después.
 - Si el cliente no lo quiere dar, seguir igual (no trabar la venta).
 
 ---
