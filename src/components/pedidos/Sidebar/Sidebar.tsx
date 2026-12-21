@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   LogOut,
   Wallet,
+  Receipt,
   Package,
   Image,
   Tag,
@@ -197,6 +198,16 @@ function SidebarInner() {
                 isExpanded={isExpanded}
                 disabled={false}
                 onClick={() => navigate('/gastos')}
+              />
+            </div>
+            <div className="flex justify-start">
+              <SidebarItem
+                icon={Receipt}
+                label="Facturas"
+                isActive={location.pathname === '/facturas'}
+                isExpanded={isExpanded}
+                disabled={false}
+                onClick={() => navigate('/facturas')}
               />
             </div>
           </>

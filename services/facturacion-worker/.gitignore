@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+artifacts/
+# Certificados y clave privada de ARCA: NUNCA al repo
+certs/
+# Tickets de acceso de WSAA (token + sign, válidos 12 h)
+.ta/
+*.log

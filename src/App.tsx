@@ -9,6 +9,7 @@ import ErroresPage from './app/errores/index'
 import StockPage from './app/stock/index'
 import EconomiaPage from './app/economia/index'
 import GastosPage from './app/gastos/index'
+import FacturasPage from './app/facturas/index'
 import MockupsPage from './app/mockups/index'
 import PreciosPage from './app/precios/index'
 import InnovacionPage from './app/innovacion/index'
@@ -75,6 +76,7 @@ function App() {
             <Route path="/errores" element={<ErroresPage />} />
             <Route path="/stock" element={<StockPage />} />
             <Route path="/gastos" element={<GastosPage />} />
+            <Route path="/facturas" element={<FacturasPage />} />
             <Route path="/mockups" element={<MockupsPage />} />
             <Route path="/precios" element={<PreciosPage />} />
             <Route path="/comercial" element={<ComercialPage />} />
