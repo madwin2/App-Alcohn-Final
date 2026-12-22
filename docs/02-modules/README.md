@@ -14,6 +14,7 @@ Módulos funcionales detectados en el código (no solo los del menú). Cada uno 
 | Programas | `/programas` | Activo, **muy reciente** (4 programas en la base; desde 2026-09-05) | [programas](programas/README.md) |
 | Vectorización | `/vectorizacion` | Activo, reciente (2026-09-15) | [vectorizacion](vectorizacion/README.md) |
 | Errores (rehaceres) | `/errores` | Activo (2026-09-30): métricas + snapshots de base/vector | [errores](errores/README.md) |
+| Cámara (CNC en vivo) | `/camara` | Nuevo (2026-12-22): solo ver, no cambia estados | [camara-cnc](../07-integrations/camara-cnc.md) |
 | Stock | `/stock` | Activo | [stock](stock/README.md) |
 | Generador de Mockups | `/mockups` | Activo | [mockups](mockups/README.md) |
 | Comercial (ex Comercial Web) | `/comercial` (Tienda web) · `/comercial/dashboard` | Activo | [comercial](comercial/README.md) · [dashboard](comercial/dashboard.md) |

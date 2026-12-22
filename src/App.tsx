@@ -37,6 +37,7 @@ import StockPendienteSandboxPage from './app/stock-pendiente/index'
 import CentroPage from './app/centro/index'
 import PerfilPage from './app/perfil/index'
 import CorchoPage from './app/corcho/index'
+import CamaraPage from './app/camara/index'
 import ExtensionNuevoPedidoPage from './app/extension/nuevo-pedido/index'
 import { AuthenticatedLayout } from './components/auth/AuthenticatedLayout'
 import { AppUpdatesHost } from './components/global/AppUpdatesHost'
@@ -73,6 +74,7 @@ function App() {
             </Route>
             <Route path="/produccion" element={<ProduccionPage />} />
             <Route path="/programas" element={<ProgramasPage />} />
+            <Route path="/camara" element={<CamaraPage />} />
             <Route path="/errores" element={<ErroresPage />} />
             <Route path="/stock" element={<StockPage />} />
             <Route path="/gastos" element={<GastosPage />} />

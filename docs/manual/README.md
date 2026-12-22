@@ -27,6 +27,7 @@ Manual para el equipo de Alcohn: qué hay en cada pantalla, para qué sirve cada
 | 17 | [Errores](17-errores.md) | Rehaceres: métricas y archivos congelados del error | Producción, Ventas |
 | 18 | [Mi perfil](18-mi-perfil.md) | Tu espacio personal: calendario, tareas, corcho, números, crecimiento, feedback y equipo | Todos |
 | 19 | [Corcho de ideas](19-corcho.md) | Pinchar ideas para mejorar la empresa, votarlas y comentarlas | Todos |
+| 20 | [Cámara](20-camara.md) | Ver la CNC Chica en vivo | Todos |
 
 ## Lo básico que hay que entender
 

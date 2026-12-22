@@ -18,6 +18,7 @@ import {
   TrendingUp,
   AlertTriangle,
   Pin,
+  Video,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SidebarItem } from './SidebarItem';
@@ -42,6 +43,7 @@ const sidebarItems = [
   { icon: Layers, label: 'Vectorización', path: '/vectorizacion', disabled: false },
   { icon: Factory, label: 'Producción', path: '/produccion', disabled: false },
   { icon: Calendar, label: 'Programas', path: '/programas' },
+  { icon: Video, label: 'Cámara', path: '/camara', disabled: false },
   { icon: AlertTriangle, label: 'Errores', path: '/errores', disabled: false },
 ];
 

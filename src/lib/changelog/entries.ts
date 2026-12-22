@@ -39,6 +39,7 @@ import {
   Spline,
   Image as ImageIcon,
   Printer,
+  Video,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -1860,6 +1861,19 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
         heading: 'Enviar un sello a otro programa',
         body: 'Clic derecho sobre un sello de la mesa → «Enviar a» y elegís otro programa que todavía no se hizo, de esa máquina o de la otra (Chica ↔ Grande) si el sello entra. Sale de uno y entra en el otro.',
         icon: Layers,
+      },
+    ],
+  },
+  {
+    id: 101,
+    date: '2026-12-22',
+    title: 'Novedades',
+    version: '2.18',
+    slides: [
+      {
+        heading: 'La CNC en vivo desde la app',
+        body: 'En el menú hay una sección nueva, Cámara: muestra la CNC Chica en vivo, con unos segundos de demora. Funciona desde cualquier lugar con tu usuario.',
+        icon: Video,
       },
     ],
   },

@@ -1,0 +1,8 @@
+# credenciales y datos locales de la cámara: no se suben al repo
+camara.env
+video/
+eventos*/
+*.log
+*.jpg
+__pycache__/
+.venv/
