@@ -3,7 +3,7 @@ import { CheckCheck, ChevronUp, Download, Hammer, Loader2, Play, RotateCw, Save 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { CheckGroup, MesaProgress } from '@/lib/programas/mesa';
 import { cn } from '@/lib/utils/cn';
-import { Dot, FOCUS, Kbd, PILL_GHOST, PILL_PRIMARY } from './mesaUi';
+import { Dot, FOCUS, Kbd, PILL_GHOST, PILL_PRIMARY, PILL_SOFT } from './mesaUi';
 import { checkSummary, MesaChecklist, MesaSteps } from './MesaChecklist';
 
 export interface FabricationRecord {
@@ -15,7 +15,7 @@ export interface FabricationRecord {
 
 /** El programa está en la máquina: algún sello en Haciendo. */
 export interface FabricatingRecord {
-  /** Hora en que se tocó «Empezar a fabricar» (null si no quedó registrada). */
+  /** Hora en que se tocó HACIENDO (null si no quedó registrada). */
   since: string | null;
   /** Sellos que siguen en la máquina (p. ej. falta el repaso) y los ya terminados. */
   pending: number;
@@ -52,10 +52,10 @@ export function MesaActionBar({
   starting: boolean;
   onSave: () => void;
   onAspire: () => void;
-  /** Todos los sellos a Haciendo: la máquina quedó corriendo. */
+  /** HACIENDO: abre la confirmación sello por sello. */
   onStart: () => void;
   onFabricated: () => void;
-  /** Ya se mecanizó sin pasar por «Empezar a fabricar»: registrar qué quedó hecho y qué falta. */
+  /** Ya se mecanizó sin pasar por HACIENDO: registrar qué quedó hecho y qué falta. */
   onMachined: () => void;
   onPick: (instanceId: string) => void;
   onSetup: () => void;
@@ -120,19 +120,25 @@ export function MesaActionBar({
     }
   } else if (progress.done.aspire) {
     status = fileMissing
-      ? <>Aspire ya lo tiene, pero <span className="text-amber-200/90">falta subir el archivo</span> (no frena). Tocá «Empezar a fabricar» al dejar la CNC corriendo; si ya lo mecanizaste, registralo.</>
-      : 'Listo para la máquina. Pasá las trayectorias a la CNC y, cuando la dejes corriendo, tocá «Empezar a fabricar».';
+      ? <>Aspire ya lo tiene, pero <span className="text-amber-200/90">falta subir el archivo</span> (no frena). Tocá HACIENDO al dejar la CNC corriendo; si ya lo mecanizaste, registralo.</>
+      : 'Listo para la máquina. Pasá las trayectorias a la CNC y, cuando la dejes corriendo, tocá HACIENDO.';
     action = (
-      <span className="flex flex-wrap items-center gap-2">
-        <button type="button" className={PILL_GHOST} disabled={starting} onClick={onMachined} title="Marcar qué quedó hecho y qué falta repasar">
-          <Hammer className="size-4" />Ya lo mecanicé…
-        </button>
-        <button type="button" className={cn(PILL_PRIMARY, 'min-w-[13rem] py-2.5')} disabled={starting} onClick={onStart}>
-          {starting ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}Empezar a fabricar
-        </button>
-      </span>
+      <button type="button" className={PILL_GHOST} disabled={starting} onClick={onMachined} title="Marcar qué quedó hecho y qué falta repasar">
+        <Hammer className="size-4" />Ya lo mecanicé…
+      </button>
     );
   }
+
+  // HACIENDO está siempre a mano, se haya pasado o no por Aspire; es la acción principal cuando Aspire ya terminó.
+  const canStart = hasStamps && !fabricated && !fabricating && !locked;
+  const startPrimary = !mustSave && progress.done.aspire;
+
+  const startButton = (style: string) => (
+    <button type="button" className={cn(style, 'py-2.5')} disabled={starting || checking} onClick={onStart}
+      title="La máquina quedó corriendo: marcar el programa como Haciendo">
+      {starting ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}HACIENDO
+    </button>
+  );
 
   return (
     <footer className="flex min-h-[64px] flex-wrap items-center gap-x-6 gap-y-3 rounded-3xl bg-white/[0.035] px-5 py-3" aria-label="Estado del programa">
@@ -154,7 +160,12 @@ export function MesaActionBar({
       </Popover>
       <p className="min-w-[14rem] flex-1 text-[13px] text-zinc-300" aria-live="polite">{status}</p>
       {mustSave && !fabricated && !locked ? <span className="hidden items-center gap-1 text-[12px] text-zinc-400 xl:flex"><Kbd>Ctrl</Kbd><Kbd>S</Kbd></span> : null}
-      {action}
+      {/* Lugar a la derecha: los botones flotantes de ayuda y avisos tapaban la acción. */}
+      <span className="ml-auto flex flex-wrap items-center gap-2 pr-14">
+        {canStart && !startPrimary ? startButton(PILL_SOFT) : null}
+        {action}
+        {canStart && startPrimary ? startButton(PILL_PRIMARY) : null}
+      </span>
     </footer>
   );
 }

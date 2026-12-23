@@ -22,7 +22,9 @@ import { isPlanchuelaEligibleForMachine } from '@/lib/programas/material';
 import type { usePrograms } from '@/lib/hooks/usePrograms';
 import type { FabricationState, Program, ProgramStamp } from '@/lib/types/index';
 import { todayArgentinaDateKey } from '@/lib/utils/argentinaDate';
-import { MACHINE_LABEL, MesaArmado, type MesaProgram } from './MesaArmado';
+import type { StampStateAssignment } from '@/lib/programas/motivos';
+import { isPending, MACHINE_LABEL, MesaArmado, type MesaProgram } from './MesaArmado';
+import type { NoSeHace } from './HaciendoDialog';
 import { MesaHistory } from './MesaHistory';
 import { ConfirmDialog } from '@/components/programas/ConfirmDialog';
 import { RemoveStampDialog, type RemoveStampChoice } from '@/components/programas/RemoveStamp/RemoveStampDialog';
@@ -412,16 +414,26 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
     } catch (e) { toast({ title: 'No se pudo armar el paquete', description: e instanceof Error ? e.message : undefined, variant: 'destructive' }); }
   };
 
-  /** «Empezar a fabricar»: la máquina quedó corriendo, todos los sellos a Haciendo. */
-  const onStart = async (id: string) => {
+  /** HACIENDO: la máquina quedó corriendo. Los que no se hacen salen del programa con su motivo. */
+  const onStart = async (id: string, noSeHacen: NoSeHace[]) => {
+    const doc = loaded[id]?.draft;
+    const stamps = programs.find((p) => p.id === id)?.stamps ?? [];
+    if (!doc) return false;
     setStarting(id);
     try {
-      await api.setFabricationStateForProgram(id, 'HACIENDO');
+      const out = noSeHacen.flatMap(({ instanceId, motivo, descripcion }) => {
+        const selloId = doc.stamps.find((s) => s.instanceId === instanceId)?.selloId;
+        return selloId ? [{ selloId, motivo, descripcion }] : [];
+      });
+      const outIds = new Set(out.map((x) => x.selloId));
+      // Lo confirmado es lo que se vio en el cartel; si otra PC cambió el programa, la base lo rechaza.
+      const haciendo = doc.stamps.map((s) => s.selloId).filter((s) => !outIds.has(s) && isPending(stamps.find((x) => x.id === s)?.fabricationState));
+      await api.startProgram(id, haciendo, out);
       return true;
     } catch (e) {
-      toast({ title: 'No se pudo empezar a fabricar', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+      toast({ title: 'No se pudo marcar como Haciendo', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
       return false;
-    } finally { setStarting(null); }
+    } finally { setStarting(null); void refreshQueue(); }
   };
 
   const openFromHistory = (p: Program) => {
@@ -451,13 +463,13 @@ export function MesaProgramas({ programs: api, onOpenBoard }: { programs: Progra
     } finally { void refreshQueue(); }
   };
 
-  const onFabricated = async (id: string, states: { instanceId: string; state: FabricationState }[]) => {
+  const onFabricated = async (id: string, states: (Omit<StampStateAssignment, 'stampId'> & { instanceId: string })[]) => {
     const doc = loaded[id]?.draft;
     if (!doc) return;
     const current = new Map((programs.find((p) => p.id === id)?.stamps ?? []).map((s) => [s.id, s.fabricationState ?? 'SIN_HACER']));
-    const all = states.flatMap(({ instanceId, state }) => {
+    const all = states.flatMap(({ instanceId, ...rest }) => {
       const selloId = doc.stamps.find((s) => s.instanceId === instanceId)?.selloId;
-      return selloId ? [{ stampId: selloId, state }] : [];
+      return selloId ? [{ stampId: selloId, ...rest }] : [];
     });
     // Solo los que cambian: un sello que ya estaba Hecho no se vuelve a avisar.
     const changed = all.filter((a) => current.get(a.stampId) !== a.state);

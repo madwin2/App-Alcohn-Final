@@ -23,6 +23,8 @@ import { MesaQueue, type Misfit } from './MesaQueue';
 import { MesaInspector } from './MesaInspector';
 import { MesaSummary } from './MesaSummary';
 import { MesaActionBar, type FabricatingRecord, type FabricationRecord } from './MesaActionBar';
+import { HaciendoDialog, type NoSeHace } from './HaciendoDialog';
+import type { StampStateAssignment } from '@/lib/programas/motivos';
 import { STEP_LABEL } from './MesaChecklist';
 import { ShortcutsDialog, StampContextMenu } from './MesaOverlays';
 import { MesaProgramEdit, type ProgramEditTarget } from './MesaProgramEdit';
@@ -71,6 +73,10 @@ function fabSections(doc: PreparationDocument) {
   return rest.length ? [...sections, { label: 'Fuera de las planchuelas', stampIds: rest }] : sections;
 }
 
+const toProgramStamp = (s: StampPlacement): ProgramStamp => ({ id: s.instanceId, designName: s.name, widthMm: s.widthMm, heightMm: s.heightMm, stampType: s.recipe, vectorPreviewUrl: s.sourceUrl });
+/** Todavía no se empezó (los mismos estados que acepta `programa_marcar_haciendo`). */
+export const isPending = (state?: FabricationState) => !state || state === 'SIN_HACER' || state === 'PROGRAMADO';
+
 const isTyping = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]');
 const countOf = (p: MesaProgram) => p.loading ? p.stampCount ?? 0 : p.doc.stamps.length;
 const isDirty = (p: MesaProgram) => JSON.stringify(p.doc) !== JSON.stringify(p.savedDoc);
@@ -108,9 +114,9 @@ export function MesaArmado({
   sendMachinesFor?: (selloId: string) => PreparationMachine[];
   onSave: (programId: string) => Promise<void>;
   onAspire: (programId: string) => void;
-  onFabricated: (programId: string, states: { instanceId: string; state: FabricationState }[]) => void;
-  /** Pasa todo el programa a Haciendo; devuelve si se pudo. */
-  onStart?: (programId: string) => Promise<boolean>;
+  onFabricated: (programId: string, states: (Omit<StampStateAssignment, 'stampId'> & { instanceId: string })[]) => void;
+  /** Pasa el programa a Haciendo, sin los que no se hacen (con motivo); devuelve si se pudo. */
+  onStart?: (programId: string, noSeHacen: NoSeHace[]) => Promise<boolean>;
   starting?: boolean;
   onSetup: () => void;
   /** Abre el historial de programas terminados. */
@@ -152,6 +158,7 @@ export function MesaArmado({
   const [waiting, setWaiting] = useState<Record<string, number>>({});
   const [fabAsk, setFabAsk] = useState(false);
   const [fabReview, setFabReview] = useState(false);
+  const [startAsk, setStartAsk] = useState(false);
   const [editing, setEditing] = useState<ProgramEditTarget | null>(null);
 
   // El selector separa lo que está en curso de lo recién terminado; lo viejo vive en el historial.
@@ -188,7 +195,8 @@ export function MesaArmado({
       machines: machinesFor(s).filter((m) => m !== machine).map((id) => ({ id, label: MACHINE_LABEL[id] })),
     }));
   }, [queue, doc, machinesFor, machine]);
-  const dirty = !!program && isDirty(program);
+  // En la máquina o fabricado ya no hay nada para guardar (sacar los que no se hacen cambia el armado).
+  const dirty = !!program && !program.fabricating && !program.fabricated && isDirty(program);
   const legacy = program?.legacy ?? legacyAspire;
   // Lo que Aspire no pudo armar en la revisión guardada: se muestra y frena, con el motivo.
   const aspireIssues = useMemo(() => !dirty ? program?.aspireIssues ?? [] : [], [program, dirty]);
@@ -222,7 +230,7 @@ export function MesaArmado({
   // Con cambios sin guardar, avisar antes de salir de la página.
   useEffect(() => {
     // Solo cambios sobre una revisión guardada: la asignación de sellos ya se guarda al instante.
-    if (!programs.some((p) => p.savedDoc !== null && !p.legacy && isDirty(p))) return;
+    if (!programs.some((p) => p.savedDoc !== null && !p.legacy && !p.fabricating && !p.fabricated && isDirty(p))) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -319,7 +327,7 @@ export function MesaArmado({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || fresa || shortcuts || fabAsk || fabReview) return;
+      if (isTyping(e.target) || fresa || shortcuts || fabAsk || fabReview || startAsk) return;
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && k === 'y') { e.preventDefault(); redo(); return; }
@@ -563,7 +571,7 @@ export function MesaArmado({
             hasStamps={doc.stamps.length > 0} readOnly={readOnly} locked={!!program.locked} legacyAspire={legacy}
             waitingSince={waitingSince} fabricated={program.fabricated ?? null} fabricating={program.fabricating ?? null} starting={starting}
             onSave={save} onAspire={toAspire} onFabricated={() => setFabAsk(true)} onMachined={() => setFabAsk(true)} onPick={pick} onSetup={onSetup}
-            onStart={() => { if (onStart) void onStart(program.id).then((ok) => ok && setNotice({ text: 'Programa en la máquina: todos los sellos pasaron a Haciendo', tone: 'ok' })); }} />
+            onStart={() => setStartAsk(true)} />
         </>
       )}
 
@@ -604,6 +612,20 @@ export function MesaArmado({
           setFabAsk(false);
           if (program && doc) { onFabricated(program.id, doc.stamps.map((s) => ({ instanceId: s.instanceId, state: 'HECHO' }))); setNotice({ text: 'Sellos marcados como Hecho', tone: 'ok' }); }
         }} />
+      {program && doc && onStart ? (
+        <HaciendoDialog open={startAsk} onOpenChange={setStartAsk} programName={program.name} busy={starting}
+          stamps={doc.stamps.filter((s) => isPending(program.stampStates?.[s.selloId])).map(toProgramStamp)} sections={fabSections(doc)}
+          notes={[
+            ...(progress?.done.aspire ? [] : ['Aspire no devolvió la última versión de este programa. Se puede marcar igual.']),
+            ...(dirty && program.savedRevision !== null ? ['Hay cambios del armado sin guardar: la app se queda con la última versión guardada.'] : []),
+          ]}
+          onConfirm={(noSeHacen) => void onStart(program.id, noSeHacen).then((ok) => {
+            if (!ok) return;
+            setStartAsk(false); setSelectedId(null);
+            const n = noSeHacen.length;
+            setNotice({ text: n ? `Programa en Haciendo · ${n} ${n === 1 ? 'sello volvió' : 'sellos volvieron'} a la cola` : 'Programa en Haciendo', tone: 'ok' });
+          })} />
+      ) : null}
       <DoneReviewDialog open={fabReview} onOpenChange={setFabReview} programName={program?.name ?? ''}
         title="¿Cómo quedó cada sello?" allowPending
         description="«Falta repaso»: sigue en la máquina y el programa queda en Fabricando. El resto pasa a Hecho, Retocar o Rehacer."
@@ -612,10 +634,10 @@ export function MesaArmado({
           const st = program.stampStates?.[s.selloId];
           return st === 'RETOCAR' || st === 'REHACER' ? [[s.instanceId, st]] : [];
         })) : undefined}
-        stamps={(doc?.stamps ?? []).map((s): ProgramStamp => ({ id: s.instanceId, designName: s.name, widthMm: s.widthMm, heightMm: s.heightMm, stampType: s.recipe, vectorPreviewUrl: s.sourceUrl }))}
+        stamps={(doc?.stamps ?? []).map(toProgramStamp)}
         onConfirm={(assignments) => {
           if (!program) return;
-          onFabricated(program.id, assignments.map((a) => ({ instanceId: a.stampId, state: a.state })));
+          onFabricated(program.id, assignments.map(({ stampId, ...a }) => ({ instanceId: stampId, ...a })));
           setNotice({ text: 'Estados de fabricación actualizados', tone: 'ok' });
         }} />
 

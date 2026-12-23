@@ -9,7 +9,7 @@
 
 ## Cómo se dispara
 
-✅ Al elegir **Rehacer** en el selector de Fabricación (Pedidos: fila de orden = todos los ítems; fila de ítem = uno) o en Producción. Setear `Rehacer` desde el menú de un **programa** o desde la revisión de "Hecho" **no** abre este diálogo: cambia el estado sin motivo (ver [AUD-INC-012](../../audits/inconsistencias.md#aud-inc-012)).
+✅ Al elegir **Rehacer** en el selector de Fabricación (Pedidos: fila de orden = todos los ítems; fila de ítem = uno) o en Producción. Desde el menú de un **programa** abre este mismo diálogo para todos sus sellos; en la revisión sello por sello el motivo se elige en la fila y se registra igual, sin cobro adicional (BR-PROG-021).
 
 ## Diálogo
 

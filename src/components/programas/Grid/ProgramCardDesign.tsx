@@ -40,6 +40,8 @@ import {
   type RemoveStampChoice,
 } from '@/components/programas/RemoveStamp/RemoveStampDialog';
 import { ConfirmDialog } from '@/components/programas/ConfirmDialog';
+import { RehacerDialog } from '@/components/shared/RehacerDialog';
+import { type StampStateAssignment } from '@/lib/programas/motivos';
 import { ProgramContextMenu } from '@/components/programas/Grid/ProgramContextMenu';
 import { FresaProgramaDialog } from '@/components/fresa/FresaProgramaDialog';
 import { ProgramPreparationDialog } from '@/components/programas/Preparation/ProgramPreparationDialog';
@@ -126,7 +128,7 @@ export interface ProgramCardDesignProps {
   onSetFabricationState?: (programId: string, state: FabricationState) => Promise<void>;
   onSetStampFabricationStates?: (
     programId: string,
-    assignments: { stampId: string; state: FabricationState }[],
+    assignments: StampStateAssignment[],
   ) => Promise<void>;
 }
 
@@ -482,6 +484,7 @@ export function ProgramCardDesign({
   const [showUnlockDialog, setShowUnlockDialog] = useState(false);
   const [fresaOpen, setFresaOpen] = useState(false);
   const [preparationOpen, setPreparationOpen] = useState(false);
+  const [rehacerOpen, setRehacerOpen] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showDeleteEmptyDialog, setShowDeleteEmptyDialog] = useState(false);
   const [stampToRemove, setStampToRemove] = useState<ProgramStamp | null>(null);
@@ -612,9 +615,13 @@ export function ProgramCardDesign({
       });
       return;
     }
+    // Rehacer siempre pide el motivo (POL-016), igual que Pedidos y Producción.
+    if (state === 'REHACER') {
+      setRehacerOpen(true);
+      return;
+    }
     const messages: Partial<Record<FabricationState, string>> = {
       HACIENDO: 'Programa en Haciendo',
-      REHACER: 'Programa en Rehacer',
       HECHO: 'Programa marcado como Hecho',
     };
     void runAction(
@@ -1201,6 +1208,12 @@ export function ProgramCardDesign({
         )}
 
       {program.machine !== 'ABC' ? <ProgramPreparationDialog program={program} open={preparationOpen} onOpenChange={setPreparationOpen} onRefresh={onRefresh} /> : null}
+      <RehacerDialog
+        open={rehacerOpen}
+        selloIds={program.stamps.map((s) => s.id)}
+        onOpenChange={setRehacerOpen}
+        onConfirmed={() => void onRefresh?.()}
+      />
       <FresaProgramaDialog
         open={fresaOpen}
         onOpenChange={setFresaOpen}

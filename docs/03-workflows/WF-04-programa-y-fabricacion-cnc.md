@@ -87,7 +87,7 @@ sequenceDiagram
 - Vector `.eps` → no entra al Aspire; hay que re-vectorizar el sello (Camino A de WF-03) y correr **Actualizar**.
 - Prioritario de último momento: se agrega al programa aunque ya se haya descargado (no hay bloqueo automático) y se corre **Actualizar**.
 - Programa con candado: no se puede editar; los cambios de estado sí.
-- Marcar `Rehacer` desde el menú del programa **no** pide motivo (a diferencia de Pedidos/Producción). El equipo quiere que lo pida (POL-016, pendiente).
+- Marcar `Rehacer` o `Retocar` desde Programas pide motivo (POL-016, BR-PROG-021). El botón HACIENDO no exige haber pasado por Aspire (BR-PROG-020).
 
 ## Preguntas
 

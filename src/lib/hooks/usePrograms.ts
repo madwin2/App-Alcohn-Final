@@ -3,6 +3,7 @@ import { FabricationState, Program, ProgramMachineType, ProgramStamp } from '../
 import * as programsService from '../supabase/services/programs.service';
 import { generateAndDownloadProgramPackage } from '../programas/packageZip';
 import type { PreparationDocument } from '../programas/preparation';
+import type { StampStateAssignment } from '../programas/motivos';
 import { supabase } from '../supabase/client';
 
 const REALTIME_DEBOUNCE_MS = 400;
@@ -104,9 +105,18 @@ export const usePrograms = () => {
     return updated;
   };
 
+  const startProgram = async (
+    programId: string,
+    haciendo: string[],
+    noSeHacen: programsService.SelloNoSeHace[],
+  ): Promise<void> => {
+    const updated = await programsService.startProgram(programId, haciendo, noSeHacen);
+    setPrograms((prev) => prev.map((p) => (p.id === programId ? updated : p)));
+  };
+
   const setStampFabricationStates = async (
     programId: string,
-    assignments: { stampId: string; state: FabricationState }[],
+    assignments: StampStateAssignment[],
   ): Promise<Program> => {
     const updated = await programsService.setStampFabricationStates(programId, assignments);
     setPrograms((prev) => prev.map((p) => (p.id === programId ? updated : p)));
@@ -220,6 +230,7 @@ export const usePrograms = () => {
     createProgram,
     updateProgram,
     setFabricationStateForProgram,
+    startProgram,
     setStampFabricationStates,
     deleteProgram,
     addStamps,

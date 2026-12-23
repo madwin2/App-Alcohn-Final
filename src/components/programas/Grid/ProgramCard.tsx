@@ -23,6 +23,8 @@ import { ProgramPreparationDialog } from '../Preparation/ProgramPreparationDialo
 import { RemoveStampDialog, RemoveStampChoice } from '../RemoveStamp/RemoveStampDialog';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { DoneReviewDialog } from '../DoneReview/DoneReviewDialog';
+import { RehacerDialog } from '@/components/shared/RehacerDialog';
+import { labelMotivo, type StampStateAssignment } from '@/lib/programas/motivos';
 import { formatLengthByPlanchuela } from '@/lib/programas/material';
 import { StampThumb } from '../StampThumb';
 import {
@@ -71,7 +73,7 @@ interface ProgramCardProps {
   onSetFabricationState: (programId: string, state: FabricationState) => Promise<void>;
   onSetStampFabricationStates: (
     programId: string,
-    assignments: { stampId: string; state: FabricationState }[],
+    assignments: StampStateAssignment[],
   ) => Promise<void>;
 }
 
@@ -162,7 +164,9 @@ const eventLabel = (ev: ProgramEvent): string => {
     case 'SELLO_AGREGADO':
       return `Se agregaron ${ev.detalle?.count ?? ''} sello(s)`;
     case 'SELLO_QUITADO':
-      return 'Sello quitado';
+      return ev.detalle?.no_se_hizo
+        ? `No se hizo ${String(ev.detalle.diseno ?? 'un sello')}: ${labelMotivo(String(ev.detalle.motivo ?? ''))}${ev.detalle.descripcion ? ` (${String(ev.detalle.descripcion)})` : ''}`
+        : 'Sello quitado';
     case 'ASPIRE_SUBIDO':
       return ev.detalle?.nombre
         ? `Aspire verificado subido: ${String(ev.detalle.nombre)}`
@@ -206,6 +210,7 @@ export function ProgramCard({
   const [pendingFabState, setPendingFabState] = useState<FabricationState | null>(null);
   const [showDoneAskDialog, setShowDoneAskDialog] = useState(false);
   const [showDoneReviewDialog, setShowDoneReviewDialog] = useState(false);
+  const [rehacerOpen, setRehacerOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [events, setEvents] = useState<ProgramEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
@@ -277,6 +282,11 @@ export function ProgramCard({
     setShowFabMenu(false);
     if (state === 'HECHO') {
       setShowDoneAskDialog(true);
+      return;
+    }
+    // Rehacer siempre pide el motivo (POL-016), igual que Pedidos y Producción.
+    if (state === 'REHACER') {
+      setRehacerOpen(true);
       return;
     }
     setPendingFabState(state);
@@ -919,6 +929,13 @@ export function ProgramCard({
             'Estados de fabricación actualizados',
           );
         }}
+      />
+
+      <RehacerDialog
+        open={rehacerOpen}
+        selloIds={program.stamps.map((s) => s.id)}
+        onOpenChange={setRehacerOpen}
+        onConfirmed={() => {}}
       />
 
       <ConfirmDialog

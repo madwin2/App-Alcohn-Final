@@ -12,6 +12,7 @@ import {
 import gsap from 'gsap';
 import { format } from 'date-fns';
 import { ProgramCard } from './ProgramCard';
+import { type StampStateAssignment } from '@/lib/programas/motivos';
 import {
   ProgramCardDesign,
   ProgramSheetDragLayer,
@@ -71,7 +72,7 @@ interface ProgramsGridProps {
   onSetFabricationState: (programId: string, state: FabricationState) => Promise<void>;
   onSetStampFabricationStates: (
     programId: string,
-    assignments: { stampId: string; state: FabricationState }[],
+    assignments: StampStateAssignment[],
   ) => Promise<void>;
   /** Sandbox: no pega a Supabase para la columna de vectores. */
   loadEligibleEntries?: () => Promise<EligibleEntry[]>;

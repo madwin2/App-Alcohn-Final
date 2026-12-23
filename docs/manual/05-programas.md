@@ -16,16 +16,16 @@ No hace falta Ordenar, Fijar ni Soltar: el acomodo es automático y la separaci�
 
 ### Fabricar desde la mesa
 
-La barra de abajo muestra las etapas **Armado → Revisado → En Aspire → Para fabricar → Fabricando → Fabricado** y un solo botón con lo que sigue.
+La barra de abajo muestra las etapas **Armado → Revisado → En Aspire → Para fabricar → Fabricando → Fabricado** con el botón de lo que sigue y, siempre a mano, **HACIENDO**.
 
-1. Cuando Aspire devolvió el programa (etapa **Para fabricar**), pasá las trayectorias a la CNC. Al dejarla corriendo tocá **Empezar a fabricar**: todos los sellos pasan a **Haciendo** y el armado queda en solo lectura.
+1. Al dejar la CNC corriendo tocá **HACIENDO**. Se abre un cartel con todos los sellos: si están todos, **Sí, haciendo todos**. Si alguno no se está haciendo, marcá **No se hace** y elegí el motivo (falta material, error en el vector, en la medida, en Aspire u otro): sale del programa y vuelve a la cola. El resto pasa a **Haciendo** y el armado queda en solo lectura.
 2. Mientras está **Fabricando**, la barra dice desde qué hora está en la máquina.
-3. Al terminar, cortar y **probar en cuero**, tocá **Marcar fabricado**. Te pregunta si quedó todo terminado: **Sí, todo hecho** marca todos **Hecho**; **Marcar uno por uno** te deja elegir por sello —o por planchuela entera— **Hecho**, **Falta repaso**, **Retocar** o **Rehacer**.
+3. Al terminar, cortar y **probar en cuero**, tocá **Marcar fabricado**. Te pregunta si quedó todo terminado: **Sí, todo hecho** marca todos **Hecho**; **Marcar uno por uno** te deja elegir por sello —o por planchuela entera— **Hecho**, **Falta repaso**, **Retocar** o **Rehacer**. **Retocar** y **Rehacer** piden el motivo.
 4. **Falta repaso**: la planchuela quedó en la máquina para un repaso. Esos sellos siguen en **Haciendo** y el programa queda en **Fabricando** («8 sellos siguen en la máquina · 15 ya terminados»). Al terminar el repaso, tocá de nuevo **Marcar fabricado**.
 
-**Ya lo mecanicé…** (en **Para fabricar**): si mecanizaste sin tocar **Empezar a fabricar**, registrá ahí lo que pasó, con las mismas opciones.
+**Ya lo mecanicé…** (en **Para fabricar**): si mecanizaste sin tocar **HACIENDO**, registrá ahí lo que pasó, con las mismas opciones.
 
-⚠️ **Empezar a fabricar** aparece cuando Aspire devolvió la revisión guardada. Si el archivo de Aspire no se subió (p. ej. se cortó internet), no frena: la barra muestra «falta subir el archivo de Aspire» hasta que se suba.
+⚠️ **HACIENDO** se puede tocar aunque el programa no haya pasado por Aspire (el cartel lo avisa). No aparece si el programa está bloqueado. Si el archivo de Aspire no se subió (p. ej. se cortó internet), no frena: la barra muestra «falta subir el archivo de Aspire» hasta que se suba.
 
 ### Nombre, fecha y eliminar
 
@@ -211,7 +211,7 @@ En la app:
 
 🤖 Al marcar **Hecho**: Ventas recibe el aviso "N sellos fueron terminados", se registra el bronce consumido y los sellos aparecen en la cola **Enviar foto** del Inicio.
 
-⚠️ **Rehacer** desde el menú del programa **no pide motivo** (a diferencia de Pedidos y Producción). Si un solo sello salió mal, conviene marcar el programa como Hecho y hacer el Rehacer de ese sello desde [Pedidos](03-pedidos.md#rehacer-un-sello) o [Producción](06-produccion.md), así queda registrado el motivo.
+🤖 **Rehacer** siempre pide el motivo, igual que en [Pedidos](03-pedidos.md#rehacer-un-sello) y [Producción](06-produccion.md): queda en **Errores** y se le avisa al cliente por WhatsApp. Desde el menú del programa se aplica a **todos** sus sellos; si salió mal uno solo, marcalo sello por sello.
 
 Un sello rehecho sigue figurando un rato en el programa donde falló (trazabilidad), pero **vuelve a aparecer en Vectores**. Cuando lo agregás a un programa nuevo, sale solo del viejo.
 

@@ -1890,6 +1890,24 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 103,
+    date: '2026-12-23',
+    title: 'Programas: botón HACIENDO',
+    version: '2.20',
+    slides: [
+      {
+        heading: 'HACIENDO, sin vueltas',
+        body: 'En Programas hay un botón HACIENDO siempre a mano: tocalo al dejar la CNC corriendo, aunque el programa no haya pasado por Aspire. Si algún sello no se está haciendo, lo marcás, ponés por qué y vuelve a la cola.',
+        icon: Flag,
+      },
+      {
+        heading: 'Si algo salió mal, queda el motivo',
+        body: 'Al marcar un sello como Retocar o Rehacer desde Programas, la app te pregunta por qué. Los Rehacer quedan en Errores y se le avisa al cliente, igual que desde Pedidos.',
+        icon: AlertTriangle,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

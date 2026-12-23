@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { FabricationState, ProgramStamp } from '@/lib/types/index';
+import { MOTIVOS_ERROR, motivoCompleto, SIN_MOTIVO, type Motivo, type StampStateAssignment } from '@/lib/programas/motivos';
+import { MotivoFields } from '../MotivoFields';
 import { StampThumb } from '../StampThumb';
 import { cn } from '@/lib/utils';
 
@@ -20,7 +22,7 @@ interface DoneReviewDialogProps {
   onOpenChange: (open: boolean) => void;
   stamps: ProgramStamp[];
   programName: string;
-  onConfirm: (assignments: { stampId: string; state: FabricationState }[]) => void;
+  onConfirm: (assignments: StampStateAssignment[]) => void;
   /** Ofrece «Falta repaso»: el sello queda en Haciendo, en la máquina. */
   allowPending?: boolean;
   /** Agrupa por planchuela, con botones para marcarla entera. */
@@ -59,12 +61,17 @@ export function DoneReviewDialog({
 }: DoneReviewDialogProps) {
   const options = ACTIONS.filter((a) => allowPending || a.value !== 'HACIENDO');
   const [actions, setActions] = useState<Record<string, StampDoneAction>>({});
+  const [motivos, setMotivos] = useState<Record<string, Motivo>>({});
+  /** Lo recién marcado como error pide motivo; lo que ya venía así, no. */
+  const needsMotivo = (id: string) => (actions[id] === 'REHACER' || actions[id] === 'RETOCAR') && actions[id] !== initial?.[id];
+  const missing = stamps.filter((s) => needsMotivo(s.id) && !motivoCompleto(motivos[s.id])).length;
 
   useEffect(() => {
     if (!open) return;
     const start: Record<string, StampDoneAction> = {};
     for (const s of stamps) start[s.id] = initial?.[s.id] ?? 'HECHO';
     setActions(start);
+    setMotivos({});
     // Solo al abrir: la lista llega armada en cada render y no debe pisar lo elegido.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -82,6 +89,7 @@ export function DoneReviewDialog({
       stamps.map((s) => ({
         stampId: s.id,
         state: (actions[s.id] || 'HECHO') as FabricationState,
+        ...(needsMotivo(s.id) ? motivos[s.id] : {}),
       })),
     );
     onOpenChange(false);
@@ -122,29 +130,36 @@ export function DoneReviewDialog({
                   </div>
                 ) : null}
                 {list.map((stamp) => (
-                  <StampRow key={stamp.id} stamp={stamp} current={actions[stamp.id] || 'HECHO'} options={options} onSet={(v) => setAction(stamp.id, v)} />
+                  <StampRow key={stamp.id} stamp={stamp} current={actions[stamp.id] || 'HECHO'} options={options} onSet={(v) => setAction(stamp.id, v)}
+                    motivo={needsMotivo(stamp.id) ? motivos[stamp.id] ?? SIN_MOTIVO : null} onMotivo={(m) => setMotivos((prev) => ({ ...prev, [stamp.id]: m }))} />
                 ))}
               </section>
             );
           })}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="items-center gap-2">
+          <span className="mr-auto text-xs text-muted-foreground" aria-live="polite">
+            {missing ? `Falta el motivo de ${missing} ${missing === 1 ? 'sello' : 'sellos'}.` : null}
+          </span>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={handleConfirm}>Aplicar</Button>
+          <Button onClick={handleConfirm} disabled={missing > 0}>Aplicar</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-function StampRow({ stamp, current, options, onSet }: {
+function StampRow({ stamp, current, options, onSet, motivo, onMotivo }: {
   stamp: ProgramStamp;
   current: StampDoneAction;
   options: { value: StampDoneAction; label: string }[];
   onSet: (value: StampDoneAction) => void;
+  /** Motivo del error; null si no hace falta. */
+  motivo: Motivo | null;
+  onMotivo: (value: Motivo) => void;
 }) {
   return (
     <div className="flex items-start gap-3 rounded-md border border-border p-2">
@@ -173,6 +188,7 @@ function StampRow({ stamp, current, options, onSet }: {
             </button>
           ))}
         </div>
+        {motivo ? <MotivoFields name={stamp.designName} options={MOTIVOS_ERROR} value={motivo} onChange={onMotivo} /> : null}
       </div>
     </div>
   );

@@ -69,6 +69,7 @@ Hallazgos detectados durante la documentación (2026-09-27). **No se corrigió n
 ### AUD-INC-012 · Rehacer por dos caminos con efectos distintos
 - **Evidencia**: `RehacerDialog` → RPC con motivo, snapshot, reset de foto/venta/envío y WhatsApp; menú del programa y `DoneReviewDialog` → solo `estado_fabricacion='Rehacer'` + prioridad.
 - **Impacto**: rehacer desde Programas no deja historial ni resetea envío/foto.
+- **Estado**: resuelta (2026-12-23) — los dos caminos piden motivo y usan `registrarRehacer` (BR-PROG-021).
 
 <a id="aud-inc-013"></a>
 

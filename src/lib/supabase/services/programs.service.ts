@@ -24,6 +24,8 @@ import {
   type StampDimsForMaterial,
 } from '../../programas/material';
 import { deriveLifecycleFromStamps } from '../../programas/lifecycle';
+import { groupRehacer, type StampStateAssignment } from '../../programas/motivos';
+import { registrarRehacer } from './rehacer.service';
 import { nextAutoProgramName } from '../../programas/programName';
 import {
   ELIGIBLE_FAB_STATES,
@@ -816,10 +818,50 @@ export const setFabricationStateForProgram = async (
   return result;
 };
 
-/** Asigna estado de fabricación por sello (p.ej. Hecho + algunos Rehacer/Retocar). */
+export interface SelloNoSeHace {
+  selloId: string;
+  motivo: string;
+  descripcion: string;
+}
+
+/**
+ * Botón HACIENDO: pasa los sellos a Haciendo aunque el programa no haya pasado
+ * por Aspire. Los que no se hacen salen del programa con su motivo. Todo o
+ * nada, en la base (`programa_marcar_haciendo`).
+ */
+export const startProgram = async (
+  programId: string,
+  haciendo: string[],
+  noSeHacen: SelloNoSeHace[],
+): Promise<Program> => {
+  const { error } = await supabase.rpc('programa_marcar_haciendo' as any, {
+    p_programa_id: programId,
+    p_haciendo: haciendo,
+    p_no_se_hacen: noSeHacen,
+  } as any);
+  if (error) throw new ProgramServiceError(error.message);
+
+  if (noSeHacen.length) {
+    const { perdidaCorteCm } = await loadMaterialParams();
+    await recalculateAndPersistLengths(programId, perdidaCorteCm);
+    const { data } = await supabase.from('programa').select('nombre, fecha, maquina').eq('id', programId).maybeSingle();
+    await maybeRenameProgram(programId, data?.nombre, (data as any)?.fecha, (data as any)?.maquina, haciendo.length);
+  }
+
+  const result = await getProgramById(programId);
+  if (!result) throw new ProgramServiceError('Programa no encontrado');
+  return result;
+};
+
+/**
+ * Asigna estado de fabricación por sello (p.ej. Hecho + algunos Rehacer/Retocar).
+ * Rehacer con motivo va por `registrarRehacer`, como en Pedidos y Producción:
+ * queda en Errores y se le avisa al cliente. El motivo de Retocar queda en el
+ * historial del programa.
+ */
 export const setStampFabricationStates = async (
   programId: string,
-  assignments: { stampId: string; state: FabricationState }[],
+  assignments: StampStateAssignment[],
 ): Promise<Program> => {
   if (!assignments.length) {
     const p = await getProgramById(programId);
@@ -828,7 +870,13 @@ export const setStampFabricationStates = async (
   }
 
   const now = new Date().toISOString();
+  const rehacer = groupRehacer(assignments);
+  const registrados = new Set(rehacer.flatMap((g) => g.selloIds));
+  for (const { motivo, descripcion, selloIds } of rehacer) {
+    await registrarRehacer({ selloIds, motivo, descripcion });
+  }
   for (const { stampId, state } of assignments) {
+    if (registrados.has(stampId)) continue;
     const { error } = await supabase
       .from('sellos')
       .update({
@@ -873,7 +921,11 @@ export const setStampFabricationStates = async (
   }
 
   await logProgramEvent(programId, 'ESTADO_CAMBIADO', {
-    porSello: assignments.map((a) => ({ stampId: a.stampId, estado: a.state })),
+    porSello: assignments.map((a) => ({
+      stampId: a.stampId,
+      estado: a.state,
+      ...(a.motivo ? { motivo: a.motivo, descripcion: a.descripcion?.trim() || null } : {}),
+    })),
   });
 
   const result = await getProgramById(programId);

@@ -133,6 +133,14 @@ export default function ProgramasMesaSandboxPage() {
             onAspire={(id) => {
               window.setTimeout(() => updateProgram(id, (p) => ({ ...p, syncedRevision: p.savedRevision, fileRevision: p.savedRevision })), 2000);
             }}
+            onStart={async (id, noSeHacen) => {
+              const out = new Set(noSeHacen.map((x) => x.instanceId));
+              updateProgram(id, (p) => {
+                const doc = [...out].reduce((d, i) => removeStamp(d, i), p.doc);
+                return { ...p, doc, fabricating: { since: format(new Date(), 'HH:mm'), pending: doc.stamps.length, done: 0 } };
+              });
+              return true;
+            }}
             onSetup={() => setSetupOpen(true)}
           />
         </div>
