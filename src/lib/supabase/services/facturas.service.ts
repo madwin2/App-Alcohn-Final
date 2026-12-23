@@ -181,6 +181,7 @@ export async function guardarReceptor(f: Factura, d: DatosReceptor): Promise<voi
     receptor_nombre: d.nombre,
     receptor_condicion_iva_id: d.condicionIvaId,
     receptor_domicilio: d.domicilio,
+    notas: null, // el aviso era sobre los datos anteriores
     tipo_comprobante: tipo,
     ...(f.estado === 'esperando_datos' ? { estado: 'propuesta' } : {}),
   });

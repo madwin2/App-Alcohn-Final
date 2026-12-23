@@ -23,6 +23,8 @@ export type ConstanciaCuit =
       /** Para mostrar: "Responsable Inscripto", "Monotributo", … */
       condicionTexto: string;
     }
+  /** El CUIT existe pero ARCA no da la constancia (p. ej. falta el domicilio fiscal electrónico): no se sabe la condición de IVA. */
+  | { estado: 'sin_constancia'; cuit: string; nombre: string; motivo: string }
   /** No existe, está inactiva o el número está mal: hay que pedirle el dato de nuevo al cliente. */
   | { estado: 'invalido'; cuit: string; motivo: string };
 
@@ -49,7 +51,10 @@ export function interpretarPersona(cuit: string, p: any): ConstanciaCuit {
   }
   if (!nombre) return { estado: 'invalido', cuit, motivo: 'ARCA no devolvió el nombre de ese CUIT' };
 
-  const d = g?.domicilioFiscal;
+  const errores = (e: any) => toArray(e?.error).map(limpio).filter(Boolean);
+  if (!g) return { estado: 'sin_constancia', cuit, nombre, motivo: errores(errorConstancia).join(' · ') || 'sin detalle' };
+
+  const d = g.domicilioFiscal;
   const domicilio =
     [limpio(d?.direccion), limpio(d?.localidad), limpio(d?.descripcionProvincia)].filter(Boolean).join(', ') || null;
 
@@ -61,6 +66,12 @@ export function interpretarPersona(cuit: string, p: any): ConstanciaCuit {
   if (esMonotributo) condicionIvaId = CONDICION_IVA_RECEPTOR.MONOTRIBUTO;
   else if (idsGeneral.includes(IMPUESTO.IVA)) condicionIvaId = CONDICION_IVA_RECEPTOR.RESPONSABLE_INSCRIPTO;
   else if (idsGeneral.includes(IMPUESTO.IVA_EXENTO)) condicionIvaId = CONDICION_IVA_RECEPTOR.EXENTO;
+
+  // Sin impuestos a la vista pero con errores al leer el régimen: tampoco se sabe.
+  const errRegimen = [p?.errorConstancia, p?.errorRegimenGeneral, p?.errorMonotributo].flatMap(errores);
+  if (condicionIvaId === CONDICION_IVA_RECEPTOR.CONSUMIDOR_FINAL && errRegimen.length) {
+    return { estado: 'sin_constancia', cuit, nombre, motivo: errRegimen.join(' · ') };
+  }
 
   return { estado: 'ok', cuit, nombre, domicilio, condicionIvaId, condicionTexto: TEXTO_CONDICION[condicionIvaId] };
 }

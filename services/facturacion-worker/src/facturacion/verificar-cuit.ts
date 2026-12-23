@@ -38,6 +38,14 @@ export function receptorSegunPadron(declarado: DatosFiscales, c: ConstanciaCuit)
     };
     return { receptor, nota: `CUIT verificado en ARCA: ${c.condicionTexto}`, guardar: receptor };
   }
+  if (c.estado === 'sin_constancia') {
+    // No se guarda como verificado: se vuelve a consultar en la próxima venta.
+    return {
+      receptor: { ...declarado, docNumero: c.cuit, nombre: c.nombre },
+      nota: `ARCA no informa la condición de IVA de este CUIT: confirmala antes de aprobar. Motivo: ${c.motivo}`,
+      guardar: null,
+    };
+  }
   // CUIL de una persona sin inscripción (no figura en el padrón): se factura B a su DNI.
   const dni = c.motivo.includes('no existe') ? dniDeCuit(c.cuit) : null;
   if (dni && declarado.nombre.trim()) {

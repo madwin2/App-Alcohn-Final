@@ -71,6 +71,8 @@ async function controlarCuit(s: ServicioConfig, cfg: ArcaConfig, f: FacturaAprob
     await s.app.from('facturas').update({ estado: 'error', error_mensaje: `CUIT ${c.cuit}: ${c.motivo}. Corregí el dato y volvé a aprobar.` }).eq('id', f.id);
     return false;
   }
+  // ARCA no informa la condición: vale la que aprobó Julián.
+  if (c.estado === 'sin_constancia') return true;
   const tipo = tipoComprobante({ docTipo: DOC_TIPO.CUIT, docNumero: c.cuit, nombre: c.nombre, condicionIvaId: c.condicionIvaId, domicilio: c.domicilio });
   if (tipo !== f.tipo_comprobante || c.condicionIvaId !== f.receptor_condicion_iva_id || c.nombre !== f.receptor_nombre) {
     const domicilio = c.domicilio ?? f.receptor_domicilio;

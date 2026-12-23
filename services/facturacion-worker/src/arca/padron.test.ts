@@ -32,9 +32,14 @@ describe('interpretarPersona', () => {
     expect(interpretarPersona('1', { datosGenerales: generales })).toMatchObject({ condicionIvaId: 5 });
   });
 
-  it('solo errorConstancia (no registra impuestos): consumidor final con el nombre', () => {
-    const r = interpretarPersona('1', { errorConstancia: { apellido: 'GOMEZ', nombre: 'ANA', error: 'no registra impuestos' } });
-    expect(r).toMatchObject({ estado: 'ok', nombre: 'GOMEZ ANA', condicionIvaId: 5, domicilio: null });
+  it('solo errorConstancia: no inventa la condición de IVA', () => {
+    const r = interpretarPersona('1', { errorConstancia: { apellido: 'GOMEZ', nombre: 'ANA', error: 'pendiente la constitución del domicilio fiscal electrónico' } });
+    expect(r).toMatchObject({ estado: 'sin_constancia', nombre: 'GOMEZ ANA' });
+    expect(r).not.toHaveProperty('condicionIvaId');
+  });
+
+  it('error al leer el régimen y sin impuestos: tampoco la inventa', () => {
+    expect(interpretarPersona('1', { datosGenerales: generales, errorRegimenGeneral: { error: 'x' } }).estado).toBe('sin_constancia');
   });
 
   it('clave inactiva o sin datos → inválido', () => {
@@ -56,6 +61,13 @@ describe('receptorSegunPadron', () => {
     const v = receptorSegunPadron(declarado, { estado: 'ok', cuit: '20301234565', nombre: 'PEREZ JUAN', domicilio: 'X 1', condicionIvaId: 6, condicionTexto: 'Monotributo' });
     expect(v.receptor).toMatchObject({ docTipo: 80, nombre: 'PEREZ JUAN', condicionIvaId: 6 });
     expect(v.guardar).not.toBeNull();
+  });
+
+  it('sin constancia: respeta la condición cargada, avisa y no guarda', () => {
+    const v = receptorSegunPadron(declarado, { estado: 'sin_constancia', cuit: '20301234565', nombre: 'PEREZ JUAN', motivo: 'falta DFE' });
+    expect(v.receptor).toMatchObject({ nombre: 'PEREZ JUAN', condicionIvaId: 1 });
+    expect(v.nota).toContain('no informa la condición');
+    expect(v.guardar).toBeNull();
   });
 
   it('CUIL que no figura → consumidor final con su DNI', () => {

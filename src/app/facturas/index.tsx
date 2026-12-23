@@ -208,7 +208,11 @@ export default function FacturasPage() {
   if (!isAllowed) return <Navigate to="/" replace />;
 
   const lista = porPestana[pestana];
-  const listasParaAprobar = porPestana.aprobar.filter((f) => f.cuentaDestino === 'alcohn' || f.cuentaDestino === 'web');
+  const listasParaAprobar = porPestana.aprobar.filter((f) =>
+      (f.cuentaDestino === 'alcohn' || f.cuentaDestino === 'web') &&
+      // CUIT sin condición de IVA confirmada por ARCA: se aprueba de a una, después de mirarla.
+      !/no informa la condición|no se pudo verificar/i.test(f.notas ?? ''),
+  );
 
   return (
     <AppMain className="flex min-h-screen flex-col">
