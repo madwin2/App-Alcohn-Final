@@ -210,8 +210,8 @@ export default function FacturasPage() {
   const lista = porPestana[pestana];
   const listasParaAprobar = porPestana.aprobar.filter((f) =>
       (f.cuentaDestino === 'alcohn' || f.cuentaDestino === 'web') &&
-      // CUIT sin condición de IVA confirmada por ARCA: se aprueba de a una, después de mirarla.
-      !/no informa la condición|no se pudo verificar/i.test(f.notas ?? ''),
+      // CUIT dudoso o sin condición de IVA confirmada por ARCA: se aprueba de a una, después de mirarla.
+      !/no informa la condición|no se pudo verificar|revisar:/i.test(f.notas ?? ''),
   );
 
   return (
@@ -300,7 +300,7 @@ export default function FacturasPage() {
                           <CuentaEstado f={f} />
                         )}
                         {f.notas && ['propuesta', 'esperando_datos', 'aprobada'].includes(f.estado) ? (
-                          <p className={`mt-0.5 truncate text-xs ${/verificado/i.test(f.notas) ? 'text-muted-foreground' : 'text-amber-300'}`} title={f.notas}>
+                          <p className={`mt-0.5 truncate text-xs ${/verificado|tomado del chat$/i.test(f.notas) && !/revisar:/i.test(f.notas) ? 'text-muted-foreground' : 'text-amber-300'}`} title={f.notas}>
                             {f.notas}
                           </p>
                         ) : null}

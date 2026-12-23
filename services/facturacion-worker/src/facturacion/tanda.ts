@@ -18,6 +18,8 @@ import {
 } from './reglas.js';
 import { log, type ServicioConfig } from './servicio.js';
 import { verificarReceptor } from './verificar-cuit.js';
+import { buscarDocumentoEnChat } from './documento-chat.js';
+import { loadConfig } from '../config.js';
 
 type Orden = {
   id: string;
@@ -140,7 +142,7 @@ async function proponerFactura(s: ServicioConfig, o: Orden, cuentas: CuentaCobro
   }
   const decision = decidirCuenta(leidos, importes.impTotal, pagoWebLink);
 
-  // Receptor: datos fiscales cargados → DNI de los datos de envío → falta (se pide).
+  // Receptor: lo que cargó Julián → CUIT (cargado o del chat) → DNI (cargado o del chat) → DNI del envío → falta.
   let receptor: DatosFiscales | null = fiscal
     ? {
         docTipo: fiscal.doc_tipo,
@@ -150,6 +152,21 @@ async function proponerFactura(s: ServicioConfig, o: Orden, cuentas: CuentaCobro
         domicilio: fiscal.domicilio,
       }
     : null;
+  let avisoChat: string | null = null;
+  let vieneDelChat = false;
+  if (decision.cuenta !== 'hermana' && fiscal?.fuente !== 'dueno' && receptor?.docTipo !== DOC_TIPO.CUIT) {
+    const doc = await buscarDocumentoEnChat(s, o, cliente?.telefono ?? null, loadConfig().cuit);
+    const nombre = [cliente?.nombre, cliente?.apellido].filter(Boolean).join(' ').trim();
+    const numero = doc?.estado === 'encontrado' ? doc.docNumero : (doc?.dni ?? null);
+    const docTipo = doc?.estado === 'encontrado' ? doc.docTipo : DOC_TIPO.DNI;
+    if (numero && nombre && (docTipo === DOC_TIPO.CUIT || !receptor)) {
+      receptor = { docTipo, docNumero: numero, nombre, condicionIvaId: CONDICION_IVA_RECEPTOR.CONSUMIDOR_FINAL, domicilio: null };
+      vieneDelChat = true;
+      avisoChat = `${docTipo === DOC_TIPO.CUIT ? 'CUIT' : 'DNI'} tomado del chat`;
+    }
+    if (doc?.estado === 'encontrado' && doc.varios) avisoChat = 'Revisar: dio más de un CUIT en el chat, se tomó el último';
+    if (doc?.estado === 'cuit_mal') avisoChat = `Revisar: en el chat dio un CUIT mal escrito (${doc.texto})`;
+  }
   if (!receptor && dir) receptor = receptorDesdeEnvio(dir);
   if (receptor && receptor.docTipo !== DOC_TIPO.CUIT && receptor.condicionIvaId === CONDICION_IVA_RECEPTOR.RESPONSABLE_INSCRIPTO) {
     receptor = { ...receptor, condicionIvaId: CONDICION_IVA_RECEPTOR.CONSUMIDOR_FINAL };
@@ -159,7 +176,9 @@ async function proponerFactura(s: ServicioConfig, o: Orden, cuentas: CuentaCobro
   if (decision.cuenta !== 'hermana') {
     const v = await verificarReceptor(s, o.cliente_id, receptor, fiscal?.fuente === 'padron' ? fiscal.updated_at : null);
     receptor = v.receptor;
-    notaReceptor = v.nota;
+    notaReceptor = [avisoChat, v.nota].filter(Boolean).join(' · ') || null;
+    // Queda en el cliente para la próxima compra (si ARCA lo verificó, ya lo guardó verificarReceptor).
+    if (vieneDelChat && receptor && !v.guardar && o.cliente_id) await guardarDelChat(s, o.cliente_id, receptor);
   }
 
   const estado = decision.cuenta === 'hermana' ? 'descartada' : receptor ? 'propuesta' : 'esperando_datos';
@@ -199,6 +218,24 @@ async function proponerFactura(s: ServicioConfig, o: Orden, cuentas: CuentaCobro
     if (error) log(`no se pudieron guardar los comprobantes de ${o.id}:`, error.message);
   }
   return estado;
+}
+
+async function guardarDelChat(s: ServicioConfig, clienteId: string, d: DatosFiscales): Promise<void> {
+  await s.app.from('clientes_fiscales').update({ es_predeterminado: false }).eq('cliente_id', clienteId).neq('doc_numero', d.docNumero);
+  const { error } = await s.app.from('clientes_fiscales').upsert(
+    {
+      cliente_id: clienteId,
+      doc_tipo: d.docTipo,
+      doc_numero: d.docNumero,
+      razon_social: d.nombre,
+      condicion_iva_id: d.condicionIvaId,
+      domicilio: d.domicilio,
+      fuente: 'bot',
+      es_predeterminado: true,
+    },
+    { onConflict: 'cliente_id,doc_numero' },
+  );
+  if (error) log(`no se pudo guardar el documento del chat del cliente ${clienteId}:`, error.message);
 }
 
 async function buscarYLeerComprobantes(
