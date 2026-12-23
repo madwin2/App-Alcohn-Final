@@ -27,7 +27,8 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Upload, X } from 'lucide-react';
 import { findCustomer } from '@/lib/supabase/services/orders.service';
 import { normalizePhoneDigitsCliente } from '@/lib/utils/phoneNormalization';
-import { fetchPreciosResolverInputForCotizacion } from '@/lib/supabase/services/preciosPro.service';
+import { useToast } from '@/components/ui/use-toast';
+import { fetchPreciosAccesorios, fetchPreciosResolverInputForCotizacion } from '@/lib/supabase/services/preciosPro.service';
 import type { PreciosResolverInput } from '@/lib/precios/resolverPrecioSello';
 import { cotizarSelloRectangularCm, mmPedidoAcm, parseMedidaMmAString } from '@/lib/precios/cotizacionMedida';
 import {
@@ -297,6 +298,8 @@ export function NewOrderStepForm({
       ),
     [paisInternacional, initialData.orderType],
   );
+
+  const { toast } = useToast();
 
   const arsAMonedaPedido = useCallback(
     (ars: number) =>
@@ -666,22 +669,42 @@ export function NewOrderStepForm({
     });
   }, [preciosCotizacion, selectedItemType, currentStep, wMm, hMm, orderForm, arsAMonedaPedido, valoresBloqueados]);
 
+  // Accesorios: el valor sale de la lista de Precios (cambia sola con las listas programadas).
   useEffect(() => {
-    if (!valoresBloqueados) {
-      if (selectedItemType === 'SOLDADOR') {
-        orderForm.setValue('values.totalValue', arsAMonedaPedido(115000));
-      } else if (selectedItemType === 'MANGO_GOLPE') {
-        orderForm.setValue('values.totalValue', arsAMonedaPedido(65000));
-      } else if (selectedItemType === 'BASE_REMACHADORA') {
-        orderForm.setValue('values.totalValue', arsAMonedaPedido(70000));
-      }
+    if (valoresBloqueados) return;
+    if (
+      selectedItemType !== 'SOLDADOR' &&
+      selectedItemType !== 'MANGO_GOLPE' &&
+      selectedItemType !== 'BASE_REMACHADORA'
+    ) {
+      return;
     }
+    let cancelado = false;
+    fetchPreciosAccesorios()
+      .then((precios) => {
+        if (!cancelado) orderForm.setValue('values.totalValue', arsAMonedaPedido(precios[selectedItemType]));
+      })
+      .catch(() => {
+        if (cancelado) return;
+        orderForm.setValue('values.totalValue', arsAMonedaPedido(0));
+        toast({
+          title: 'No se pudo cargar el precio del accesorio',
+          description: 'Completá el valor a mano.',
+          variant: 'destructive',
+        });
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [selectedItemType, orderForm, arsAMonedaPedido, valoresBloqueados, toast]);
+
+  useEffect(() => {
     if (selectedItemType !== 'SELLO') {
       orderForm.setValue('order.requestedWidthMm', 1);
       orderForm.setValue('order.requestedHeightMm', 1);
       orderForm.setValue('order.stampType', 'CLASICO');
     }
-  }, [selectedItemType, orderForm, arsAMonedaPedido, valoresBloqueados]);
+  }, [selectedItemType, orderForm]);
 
   const handleFileChange = (type: 'base' | 'vector' | 'photo', file: File | undefined) => {
     setFiles(prev => ({ ...prev, [type]: file }));

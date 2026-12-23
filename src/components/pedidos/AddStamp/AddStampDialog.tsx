@@ -12,7 +12,7 @@ import { Order, StampType, FabricationState, SaleState, ShippingState, ItemType,
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Upload, X } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { fetchPreciosResolverInputForCotizacion } from '@/lib/supabase/services/preciosPro.service';
+import { fetchPreciosAccesorios, fetchPreciosResolverInputForCotizacion } from '@/lib/supabase/services/preciosPro.service';
 import type { PreciosResolverInput } from '@/lib/precios/resolverPrecioSello';
 import { cotizarSelloRectangularCm, mmPedidoAcm, parseMedidaMmAString } from '@/lib/precios/cotizacionMedida';
 import { AbecedarioFields } from '@/components/pedidos/abecedario/AbecedarioFields';
@@ -243,22 +243,42 @@ export function AddStampDialog({ open, onOpenChange, order, onAddStamp, forceGif
     [setValue],
   );
 
+  // Accesorios: el valor sale de la lista de Precios (cambia sola con las listas programadas).
   useEffect(() => {
-    if (!valoresBloqueados) {
-      if (selectedItemType === 'SOLDADOR') {
-        setValue('itemValue', 115000);
-      } else if (selectedItemType === 'MANGO_GOLPE') {
-        setValue('itemValue', 65000);
-      } else if (selectedItemType === 'BASE_REMACHADORA') {
-        setValue('itemValue', 70000);
-      }
+    if (valoresBloqueados) return;
+    if (
+      selectedItemType !== 'SOLDADOR' &&
+      selectedItemType !== 'MANGO_GOLPE' &&
+      selectedItemType !== 'BASE_REMACHADORA'
+    ) {
+      return;
     }
+    let cancelado = false;
+    fetchPreciosAccesorios()
+      .then((precios) => {
+        if (!cancelado) setValue('itemValue', precios[selectedItemType]);
+      })
+      .catch(() => {
+        if (cancelado) return;
+        setValue('itemValue', 0);
+        toast({
+          title: 'No se pudo cargar el precio del accesorio',
+          description: 'Completá el valor a mano.',
+          variant: 'destructive',
+        });
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [selectedItemType, setValue, valoresBloqueados, toast]);
+
+  useEffect(() => {
     if (selectedItemType !== 'SELLO') {
       setValue('requestedWidthMm', 1);
       setValue('requestedHeightMm', 1);
       setValue('stampType', 'CLASICO');
     }
-  }, [selectedItemType, setValue, valoresBloqueados]);
+  }, [selectedItemType, setValue]);
 
   const handleItemGiftToggle = (checked: boolean) => {
     setValue('isGift', checked, { shouldDirty: true });

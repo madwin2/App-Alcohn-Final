@@ -15,7 +15,7 @@
 | Otras medidas de sellos | `precios_sello_medida_fija` (19 filas) | Precio fijo para medidas puntuales; **pisa** al grupo. |
 | Sellos redondos | `precios_sello_redondo` | Por rango: precio simple / intermedio / complejo. |
 | Abecedarios | `precios_abecedario` | Por categoría/detalle. |
-| Accesorios | `precios_accesorio` | `soldador`, `base_remachadora`, `mango_golpe`. |
+| Accesorios | `precios_accesorio` | `soldador`, `base_remachadora`, `mango_golpe`. El alta de pedidos y «agregar ítem» completan el valor desde acá (`fetchPreciosAccesorios`). La web tiene sus precios de accesorios en su propio código (`src/data/accessories.ts`), con cambio por fecha: si se modifica o cancela la lista programada, actualizarlos también ahí. |
 | Nota de presupuesto | `precios_config.nota_presupuesto` | Texto libre. |
 
 Todos los precios son **de transferencia**. El **precio link** (tarjeta / link de pago) se calcula: `round(transferencia × 1,15)` (`precioLinkDesdeTransferencia`). Esta fórmula **no está en la base** (también está duplicada en la edge `confirm-web-order`).

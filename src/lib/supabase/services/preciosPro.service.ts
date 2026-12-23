@@ -406,6 +406,26 @@ export async function resolvePreciosCatalogUserId(): Promise<string | null> {
   return data[0].user_id as string;
 }
 
+export type PreciosAccesorios = Record<'SOLDADOR' | 'MANGO_GOLPE' | 'BASE_REMACHADORA', number>;
+
+/** Precio de transferencia vigente de cada accesorio, para completar el valor al cargar un pedido. */
+export async function fetchPreciosAccesorios(): Promise<PreciosAccesorios> {
+  const uid = await resolvePreciosCatalogUserId();
+  if (!uid) throw new Error('Sin acceso al catálogo de precios');
+  const { data, error } = await supabase
+    .from('precios_accesorio')
+    .select('codigo, precio_transferencia')
+    .eq('user_id', uid);
+  if (error) throw error;
+  const precio = (codigo: string) =>
+    Math.round(parseNumDb(data?.find((r) => r.codigo === codigo)?.precio_transferencia ?? 0));
+  return {
+    SOLDADOR: precio('soldador'),
+    MANGO_GOLPE: precio('mango_golpe'),
+    BASE_REMACHADORA: precio('base_remachadora'),
+  };
+}
+
 /** Catálogo para cotizar en la app (cualquier usuario autenticado con política de lectura equipo). */
 export async function fetchPreciosResolverInputForCotizacion(): Promise<PreciosResolverInput | null> {
   if (cotizacionCache && Date.now() - cotizacionCache.at < COTIZ_CACHE_MS) {
