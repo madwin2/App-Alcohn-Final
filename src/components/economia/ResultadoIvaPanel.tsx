@@ -248,7 +248,7 @@ export function ResultadoIvaPanel({
                 <td />
               </tr>
               {r.esMesRI ? (
-                <Fila l={{ key: 'iva', label: 'IVA de las ventas (es de ARCA)', monto: r.ivaVentas }} base={0} />
+                <Fila l={{ key: 'iva', label: `IVA de las ventas, ${formatPct(params.ivaVentasPct, 1)} (es de ARCA)`, monto: r.ivaVentas }} base={0} />
               ) : null}
               <Total label="Venta neta" monto={r.ventaNeta} base={base} fuerte />
 

@@ -106,7 +106,7 @@ function normNombre(s: string): string {
 export function calcularResultadoFiscal(input: ResultadoFiscalInput): ResultadoFiscalMes {
   const { ventas, params: p, bundle, esMesRI } = input;
   const ventasConIva = input.simular ? ventas.ventasFinal : ventas.ventasConIva;
-  const ivaVentas = esMesRI ? ivaContenido(ventasConIva, p.ivaPct) : 0;
+  const ivaVentas = esMesRI ? ivaContenido(ventasConIva, p.ivaVentasPct) : 0;
   const ventaNeta = ventas.ventasFinal - ivaVentas;
 
   // Rubro con Factura A en un mes RI: lo cargado es el total pagado; se separa el IVA.

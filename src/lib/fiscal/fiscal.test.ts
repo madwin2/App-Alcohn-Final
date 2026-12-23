@@ -23,8 +23,8 @@ import {
 const P = DEFAULT_PARAMETROS_FISCALES;
 
 describe('parámetros fiscales', () => {
-  it('IVA contenido en $70.000 es $12.149 (21/121)', () => {
-    expect(Math.round(ivaContenido(70000, 0.21))).toBe(12149);
+  it('IVA contenido en $70.000 al 10,5 % es $6.652', () => {
+    expect(Math.round(ivaContenido(70000, P.ivaVentasPct))).toBe(6652);
   });
 
   it('solo llevan IVA las ventas desde el 2027-01-02', () => {
@@ -37,6 +37,8 @@ describe('parámetros fiscales', () => {
     const m = mergeParametrosFiscales({ iibbPct: 0.03, rubrosFacturaA: { alquiler: true, nada: true }, ivaPct: 'x' });
     expect(m.iibbPct).toBe(0.03);
     expect(m.ivaPct).toBe(0.21);
+    // JSON guardado antes del cambio (sin la clave nueva): ventas al 10,5 %.
+    expect(m.ivaVentasPct).toBe(0.105);
     expect(m.rubrosFacturaA.alquiler).toBe(true);
     expect(m.rubrosFacturaA.electricidad).toBe(true);
     expect(m.ganancias.tramos).toHaveLength(9);
@@ -73,7 +75,7 @@ describe('resultado fiscal del mes', () => {
 
   it('mes RI: venta neta, IVA, IIBB, cheque, comisión y crédito de luz', () => {
     const r = calcularResultadoFiscal({
-      ventas: { ventasFinal: 1_210_000, ventasConIva: 1_210_000, ventasLinkWeb: 121_000, sellos: 10 },
+      ventas: { ventasFinal: 1_105_000, ventasConIva: 1_105_000, ventasLinkWeb: 121_000, sellos: 10 },
       fabricacion: 100_000,
       regalosPruebasGarantias: 0,
       bundle,
@@ -84,10 +86,10 @@ describe('resultado fiscal del mes', () => {
       params: P,
       esMesRI: true,
     });
-    expect(r.ivaVentas).toBeCloseTo(210_000, 6);
+    expect(r.ivaVentas).toBeCloseTo(105_000, 6);
     expect(r.ventaNeta).toBeCloseTo(1_000_000, 6);
     expect(r.impuestosVenta.find((l) => l.key === 'iibb')!.monto).toBeCloseTo(15_000, 6);
-    expect(r.impuestosVenta.find((l) => l.key === 'cheque')!.monto).toBeCloseTo(14_520, 6);
+    expect(r.impuestosVenta.find((l) => l.key === 'cheque')!.monto).toBeCloseTo(13_260, 6);
     const com = r.costosDirectos.find((l) => l.key === 'comision_link')!;
     expect(com.monto).toBeCloseTo(121_000 * 0.0999, 6);
     const luz = r.estructura.find((l) => l.key === 'electricidad')!;
@@ -98,7 +100,7 @@ describe('resultado fiscal del mes', () => {
     // La compra de insumo con Factura A suma crédito pero no se resta como gasto.
     expect(r.estructura.find((l) => l.key === 'compras')!.monto).toBe(5_000);
     expect(r.iva.creditoCompras).toBe(2_100);
-    expect(r.iva.saldo).toBeCloseTo(210_000 - 21_000 - 2_100 - 121_000 * 0.0999 * 0.21, 6);
+    expect(r.iva.saldo).toBeCloseTo(105_000 - 21_000 - 2_100 - 121_000 * 0.0999 * 0.21, 6);
     // Sueldo del dueño (sin tilde en los parámetros) con aguinaldo.
     expect(r.sueldoDuenoMensual).toBeCloseTo(1_300_000, 6);
   });
@@ -121,7 +123,7 @@ describe('resultado fiscal del mes', () => {
 
   it('simular un mes viejo como RI toma todas las ventas con IVA', () => {
     const r = calcularResultadoFiscal({
-      ventas: { ventasFinal: 1_210_000, ventasConIva: 0, ventasLinkWeb: 0, sellos: 10 },
+      ventas: { ventasFinal: 1_105_000, ventasConIva: 0, ventasLinkWeb: 0, sellos: 10 },
       fabricacion: 0,
       regalosPruebasGarantias: 0,
       bundle,
@@ -137,7 +139,7 @@ describe('resultado fiscal del mes', () => {
     const b = emptyBundle();
     b.fixed.monotributos = 1_000_000;
     const comun = {
-      ventas: { ventasFinal: 1_210_000, ventasConIva: 0, ventasLinkWeb: 0, sellos: 10 },
+      ventas: { ventasFinal: 1_105_000, ventasConIva: 0, ventasLinkWeb: 0, sellos: 10 },
       fabricacion: 0,
       regalosPruebasGarantias: 0,
       bundle: b,
@@ -156,7 +158,7 @@ describe('resultado fiscal del mes', () => {
     const b = emptyBundle();
     b.fixed.alquiler = 1_210_000;
     const comun = {
-      ventas: { ventasFinal: 1_210_000, ventasConIva: 1_210_000, ventasLinkWeb: 0, sellos: 10 },
+      ventas: { ventasFinal: 1_105_000, ventasConIva: 1_105_000, ventasLinkWeb: 0, sellos: 10 },
       fabricacion: 0,
       regalosPruebasGarantias: 0,
       bundle: b,
@@ -227,13 +229,13 @@ describe('calculadora de precios', () => {
     expect(diametroMaxRangoMm('De 68 a 76 mm')).toBe(76);
     expect(diametroMaxRangoMm('De 67 mm')).toBe(67);
     // Deja hoy 40.000; con factor 0,9 aporta 36.000 más su costo.
-    const r = precioOtroProducto(10_000, 50_000, { factorAporte: 0.9, factorImpuestos: 0 }, 0.21, 1);
-    expect(r.precioFinal).toBe(Math.ceil((10_000 + 36_000) * 1.21));
+    const r = precioOtroProducto(10_000, 50_000, { factorAporte: 0.9, factorImpuestos: 0 }, 0.105, 1);
+    expect(r.precioFinal).toBe(Math.ceil((10_000 + 36_000) * 1.105));
   });
 
   it('accesorio con ganancia fija por unidad', () => {
-    const r = precioPorGanancia(43_159, 60_000, 0, 0.21, 500);
-    expect(r.precioFinal).toBe(125_000); // (43.159 + 60.000) × 1,21 = 124.822 → 125.000
+    const r = precioPorGanancia(43_159, 60_000, 0, 0.105, 500);
+    expect(r.precioFinal).toBe(114_000); // (43.159 + 60.000) × 1,105 = 113.991 → 114.000
     expect(r.gananciaReal).toBeGreaterThanOrEqual(60_000);
   });
 });

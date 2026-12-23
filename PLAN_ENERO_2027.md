@@ -1,6 +1,8 @@
 # Plan general — Alcohn como Responsable Inscripto desde el 2 de enero de 2027
 
 **Estado (2026-12-21, rev. 2)**: plan para revisar. **Sin código.** Junta en un solo lugar todo lo que cambia: facturación, precios con IVA, Economía, Gastos e impuestos.
+
+> **Cambio 2026-12-23**: las ventas llevan IVA **10,5 %**, no 21 % (tipo de producto). Donde este plan dice «× 1,21», «÷ 1,21» o «21 %» para **ventas**, vale 10,5 %. Compras, gastos y comisiones siguen en 21 %. Alcance por producto y envío: Q-FAC-016.
 **Documentos de detalle**:
 - [`PLAN_FACTURACION_ARCA.md`](PLAN_FACTURACION_ARCA.md): conexión técnica con ARCA.
 - [`PLAN_IVA_ECONOMIA.md`](PLAN_IVA_ECONOMIA.md): números, simulación de noviembre y fórmula de precio.

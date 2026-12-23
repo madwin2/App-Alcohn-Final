@@ -120,3 +120,11 @@ Plan general (2026-12-21): [`PLAN_ENERO_2027.md`](../../PLAN_ENERO_2027.md); pre
 - **Impacto**: alto.
 - **Detalle y lista de preguntas (contador / dueño)**: [`PLAN_IVA_ECONOMIA.md`](../../PLAN_IVA_ECONOMIA.md) §12. No se programa hasta revisarlo.
 - **Nota (2026-12-21)**: el dueño aclara que esta es justamente la pregunta que planteó: hay que diseñarlo juntos. El punto de partida es el plan; lo que falta son las respuestas de §12 (contador y dueño), en especial la tasa de Ingresos Brutos.
+
+<a id="q-fac-016"></a>
+### Q-FAC-016
+- **Módulo**: Facturación / Precios · **Estado**: parcial (2026-12-23)
+- **Pregunta**: Las ventas van con IVA **10,5 %** por el tipo de producto (dueño, 2026-12-23). ¿Vale para **todo** lo que se factura, o el soldador, el mango de golpe, la base remachadora, los abecedarios y el **envío por Correo** van al 21 %? (Para el contador.)
+- **Por qué importa**: la factura informa a ARCA una alícuota por línea; una mal puesta obliga a hacer nota de crédito. También cambia el precio sugerido de esos productos.
+- **Impacto**: alto (antes de la primera factura de enero).
+- **Mientras tanto**: Economía y la calculadora usan 10,5 % para todas las ventas (supuesto). `services/facturacion-worker` sigue usando 21 % en todas las líneas (`calcularImportes`, `IVA_21` por defecto) y la lista de precios programada para el 2027-01-02 se calculó con 21 %: hay que cambiar las dos cosas antes de esa fecha.

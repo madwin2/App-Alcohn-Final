@@ -37,6 +37,9 @@ export type SupuestoKey = 'iibb' | 'cheque' | 'autonomos' | 'ganancias' | 'ivaSe
 export type ParametrosFiscales = {
   /** Primer día de ventas con IVA (fecha de la venta, D16). */
   inicioRI: string;
+  /** IVA de lo que vende Alcohn: 10,5 % por el tipo de producto (dueño, 2026-12-23). */
+  ivaVentasPct: number;
+  /** IVA general (21 %): gastos y compras con Factura A y comisión de Openpay. No se usa para ventas. */
   ivaPct: number;
   /** Ingresos Brutos sobre la venta neta. */
   iibbPct: number;
@@ -83,6 +86,7 @@ export const TRAMOS_GANANCIAS_2026: TramoGanancias[] = [
 
 export const DEFAULT_PARAMETROS_FISCALES: ParametrosFiscales = {
   inicioRI: '2027-01-02',
+  ivaVentasPct: 0.105,
   ivaPct: 0.21,
   iibbPct: 0.015,
   chequePct: 0.012,
@@ -157,6 +161,7 @@ export function mergeParametrosFiscales(raw: unknown): ParametrosFiscales {
   }
   return {
     inicioRI: typeof o.inicioRI === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.inicioRI) ? o.inicioRI : d.inicioRI,
+    ivaVentasPct: num(o.ivaVentasPct, d.ivaVentasPct),
     ivaPct: num(o.ivaPct, d.ivaPct),
     iibbPct: num(o.iibbPct, d.iibbPct),
     chequePct: num(o.chequePct, d.chequePct),
@@ -200,7 +205,7 @@ export function ventaLlevaIva(fechaVenta: string, p: ParametrosFiscales): boolea
   return fechaVenta.slice(0, 10) >= p.inicioRI;
 }
 
-/** IVA contenido en un precio final (precio × 21/121). */
+/** IVA contenido en un precio final (con 10,5 %: precio × 10,5/110,5). */
 export function ivaContenido(precioFinal: number, ivaPct: number): number {
   return precioFinal - precioFinal / (1 + ivaPct);
 }

@@ -1,7 +1,7 @@
 /**
  * Calculadora de precio de sellos (PLAN_ENERO_2027.md §4.3).
- *   precio neto  = (fabricación + parte de fijos + ganancia buscada) ÷ (1 − IIBB − cheque × 1,21)
- *   precio final = neto × 1,21 (lo que ve el vendedor, transferencia)
+ *   precio neto  = (fabricación + parte de fijos + ganancia buscada) ÷ (1 − IIBB − cheque × 1,105)
+ *   precio final = neto × 1,105 (lo que ve el vendedor, transferencia)
  *   precio link  = final × (1 + recargo); el recargo cubre la comisión de Openpay.
  */
 import type { VariableCostsState } from '@/lib/gastos/variableCosts';
@@ -129,7 +129,7 @@ export function calcularPrecios(input: CalculadoraInput): ResultadoCalculadora {
   const { fiscal: p, fab } = input;
   const volumen = Math.max(1, input.volumenMes);
   // Impuestos sobre la venta como fracción del neto: IIBB sobre el neto, cheque sobre el final.
-  const factorImpuestos = p.iibbPct + p.chequePct * (1 + p.ivaPct);
+  const factorImpuestos = p.iibbPct + p.chequePct * (1 + p.ivaVentasPct);
   const divisor = Math.max(0.05, 1 - factorImpuestos);
 
   const base = input.productos.map((prod) => {
@@ -160,11 +160,11 @@ export function calcularPrecios(input: CalculadoraInput): ResultadoCalculadora {
     const fijosPorSello = fijosProm * w;
     const gananciaPorSello = gananciaProm * w;
     const precioNeto = (fabricacion + fijosPorSello + gananciaPorSello) / divisor;
-    const precioFinal = redondear(precioNeto * (1 + p.ivaPct), input.redondeo);
-    const netoReal = precioFinal / (1 + p.ivaPct);
+    const precioFinal = redondear(precioNeto * (1 + p.ivaVentasPct), input.redondeo);
+    const netoReal = precioFinal / (1 + p.ivaVentasPct);
     const impuestos = netoReal * factorImpuestos;
     const precioLink = redondear(precioFinal * (1 + p.recargoLinkPct), input.redondeo);
-    const netoHoy = prod.precioHoy / (1 + p.ivaPct);
+    const netoHoy = prod.precioHoy / (1 + p.ivaVentasPct);
     const gananciaHoyPorSello = netoHoy * divisor - fabricacion - fijosPorSello;
     return {
       key: prod.key,
@@ -190,7 +190,7 @@ export function calcularPrecios(input: CalculadoraInput): ResultadoCalculadora {
   for (const f of filas) f.unidadesMes = f.unidadesMes * escala;
   const unidades = filas.reduce((s, f) => s + f.unidadesMes, 0);
   const aporte = (precioFinal: number, f: FilaCalculadora) =>
-    (precioFinal / (1 + p.ivaPct)) * divisor - f.fabricacion;
+    (precioFinal / (1 + p.ivaVentasPct)) * divisor - f.fabricacion;
   const gananciaMesSugerido =
     filas.reduce((s, f) => s + f.unidadesMes * aporte(f.precioFinal, f), 0) - input.fijosMes;
   const gananciaMesHoy = filas.reduce((s, f) => s + f.unidadesMes * aporte(f.precioHoy, f), 0) - input.fijosMes;

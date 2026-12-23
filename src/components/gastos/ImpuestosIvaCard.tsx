@@ -157,6 +157,12 @@ export function ImpuestosIvaCard({ params, effectiveFrom, sinTabla, loading, nom
 
             <Grupo titulo="Impuestos y comisiones">
               <Pct
+                label="IVA de las ventas"
+                hint="Por el tipo de producto; gastos y compras siguen en 21 %"
+                value={draft.ivaVentasPct}
+                onChange={(v) => set({ ivaVentasPct: v })}
+              />
+              <Pct
                 label="Ingresos Brutos"
                 hint="Sobre la venta neta"
                 value={draft.iibbPct}

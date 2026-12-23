@@ -255,16 +255,16 @@ export function CalculadoraPreciosPanel({
       // Proporcional: la parte de gastos sigue al precio de hoy de la medida, no al del grupo.
       const w = reparto === 'proporcional' && fila && fila.precioHoy > 0 ? m.precioTransferencia / fila.precioHoy : 1;
       const neto = (fabricacion + ((fila?.fijosPorSello ?? 0) + (fila?.gananciaPorSello ?? 0)) * w) / divisor;
-      const final = Math.ceil((neto * (1 + fiscalV.ivaPct)) / redondeo) * redondeo;
+      const final = Math.ceil((neto * (1 + fiscalV.ivaVentasPct)) / redondeo) * redondeo;
       return { ...m, fabricacion, final, grupo };
     });
-  }, [precios, res, fab, fiscalV.ivaPct, redondeo, reparto]);
+  }, [precios, res, fab, fiscalV.ivaVentasPct, redondeo, reparto]);
 
   // Accesorios, abecedarios y redondos: su fabricación + la misma parte de gastos y ganancia por peso de precio.
   const otrosProductos = useMemo(() => {
     if (!precios) return [];
     const fila = (grupo: string, label: string, fabricacion: number, precioHoy: number, ref: string) => {
-      const { precioFinal, diferenciaPct } = precioOtroProducto(fabricacion, precioHoy, res, fiscalV.ivaPct, redondeo);
+      const { precioFinal, diferenciaPct } = precioOtroProducto(fabricacion, precioHoy, res, fiscalV.ivaVentasPct, redondeo);
       return {
         ref,
         grupo,
@@ -290,7 +290,7 @@ export function CalculadoraPreciosPanel({
         ];
       }),
     ].filter((f) => f.precioHoy > 0);
-  }, [precios, res, fab, fiscalV.ivaPct, fiscalV.recargoLinkPct, redondeo]);
+  }, [precios, res, fab, fiscalV.ivaVentasPct, fiscalV.recargoLinkPct, redondeo]);
 
   // Accesorios: el precio sale de la ganancia que se quiere por unidad.
   const [gananciaAcc, setGananciaAcc] = useGuardado<Partial<Record<AccesorioKey, number>>>('gananciaAccesorios', {});
@@ -304,7 +304,7 @@ export function CalculadoraPreciosPanel({
     return defs.map((d) => {
       const costo = costoAccesorio(d.key, fab);
       const ganancia = gananciaAcc[d.key] ?? params.gananciaAccesorios[d.key];
-      const r = precioPorGanancia(costo, ganancia, res.factorImpuestos, fiscalV.ivaPct, redondeo);
+      const r = precioPorGanancia(costo, ganancia, res.factorImpuestos, fiscalV.ivaVentasPct, redondeo);
       return {
         ...d,
         costo,
@@ -316,7 +316,7 @@ export function CalculadoraPreciosPanel({
         precioLink: redondear(r.precioFinal * (1 + fiscalV.recargoLinkPct), redondeo),
       };
     });
-  }, [precios, fab, gananciaAcc, params.gananciaAccesorios, res.factorImpuestos, fiscalV.ivaPct, fiscalV.recargoLinkPct, redondeo]);
+  }, [precios, fab, gananciaAcc, params.gananciaAccesorios, res.factorImpuestos, fiscalV.ivaVentasPct, fiscalV.recargoLinkPct, redondeo]);
 
   // ---- Envío Correo: el que se cobra pasa a llevar IVA (D17).
   const [envios, setEnvios] = useState<Array<{ empresa: string; servicio: string; costo: number }>>([]);
@@ -340,8 +340,8 @@ export function CalculadoraPreciosPanel({
     () =>
       envios
         .filter((e) => e.empresa === 'Correo Argentino' && e.costo > 0)
-        .map((e) => ({ ...e, nuevo: Math.round((e.costo * (1 + fiscalV.ivaPct)) / 10) * 10 })),
-    [envios, fiscalV.ivaPct],
+        .map((e) => ({ ...e, nuevo: Math.round((e.costo * (1 + fiscalV.ivaVentasPct)) / 10) * 10 })),
+    [envios, fiscalV.ivaVentasPct],
   );
 
   // ---- Lista nueva con todo lo que muestra la calculadora
@@ -409,7 +409,7 @@ export function CalculadoraPreciosPanel({
   const difMes = res.resumen.gananciaMesSugerido - res.resumen.gananciaMesHoy;
   // IVA con los precios sugeridos, para todo Alcohn (los sellos son la parte `partV` de las ventas).
   const ventasSugeridas = res.filas.reduce((s, f) => s + f.precioFinal * f.unidadesMes, 0) / Math.max(0.01, partV);
-  const ivaDebito = ventasSugeridas - ventasSugeridas / (1 + fiscalV.ivaPct);
+  const ivaDebito = ventasSugeridas - ventasSugeridas / (1 + fiscalV.ivaVentasPct);
   const ivaAPagar = Math.max(0, ivaDebito - base.creditoIvaMes);
 
   return (
@@ -515,7 +515,7 @@ export function CalculadoraPreciosPanel({
             hint={`Cobrás ${formatArsCorto(ivaDebito)} de IVA y tenés ${formatArsCorto(base.creditoIvaMes)} a favor (${formatPct(
               ivaDebito > 0 ? base.creditoIvaMes / ivaDebito : 0,
               0,
-            )}). Pagás de verdad el ${formatPct(ventasSugeridas > 0 ? ivaAPagar / (ventasSugeridas / (1 + fiscalV.ivaPct)) : 0, 1)} de la venta neta.`}
+            )}). Pagás de verdad el ${formatPct(ventasSugeridas > 0 ? ivaAPagar / (ventasSugeridas / (1 + fiscalV.ivaVentasPct)) : 0, 1)} de la venta neta.`}
           />
         </Panel>
       </div>
