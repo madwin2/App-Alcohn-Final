@@ -1877,6 +1877,19 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
     ],
   },
+  {
+    id: 102,
+    date: '2026-12-23',
+    title: 'Novedades',
+    version: '2.19',
+    slides: [
+      {
+        heading: 'Precios nuevos de accesorios',
+        body: 'Soldador $115.000, base remachadora $70.000 y mango de golpe $65.000 (transferencia). Ya se completan solos al cargar un pedido.',
+        icon: WalletCards,
+      },
+    ],
+  },
 ];
 
 /** La tanda de novedades más reciente publicada, o null si todavía no hay ninguna. */

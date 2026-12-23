@@ -669,11 +669,11 @@ export function NewOrderStepForm({
   useEffect(() => {
     if (!valoresBloqueados) {
       if (selectedItemType === 'SOLDADOR') {
-        orderForm.setValue('values.totalValue', arsAMonedaPedido(75000));
+        orderForm.setValue('values.totalValue', arsAMonedaPedido(115000));
       } else if (selectedItemType === 'MANGO_GOLPE') {
-        orderForm.setValue('values.totalValue', arsAMonedaPedido(25000));
+        orderForm.setValue('values.totalValue', arsAMonedaPedido(65000));
       } else if (selectedItemType === 'BASE_REMACHADORA') {
-        orderForm.setValue('values.totalValue', arsAMonedaPedido(40000));
+        orderForm.setValue('values.totalValue', arsAMonedaPedido(70000));
       }
     }
     if (selectedItemType !== 'SELLO') {

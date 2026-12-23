@@ -246,11 +246,11 @@ export function AddStampDialog({ open, onOpenChange, order, onAddStamp, forceGif
   useEffect(() => {
     if (!valoresBloqueados) {
       if (selectedItemType === 'SOLDADOR') {
-        setValue('itemValue', 75000);
+        setValue('itemValue', 115000);
       } else if (selectedItemType === 'MANGO_GOLPE') {
-        setValue('itemValue', 25000);
+        setValue('itemValue', 65000);
       } else if (selectedItemType === 'BASE_REMACHADORA') {
-        setValue('itemValue', 40000);
+        setValue('itemValue', 70000);
       }
     }
     if (selectedItemType !== 'SELLO') {
