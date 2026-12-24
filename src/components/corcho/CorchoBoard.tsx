@@ -721,7 +721,7 @@ export function CorchoBoard({ onNuevasChange, demo: demoProp }: CorchoBoardProps
       <header className={cn(PANEL, 'space-y-3 px-4 py-4 sm:px-5')}>
         <div className="flex items-center gap-4">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h1 className="whitespace-nowrap text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl">
+            <h1 className="whitespace-nowrap text-xl font-semibold tracking-tight text-zinc-950 max-md:text-lg sm:text-2xl">
               Corcho de ideas
             </h1>
             <p className="whitespace-nowrap text-sm tabular-nums text-zinc-500">
@@ -734,7 +734,7 @@ export function CorchoBoard({ onNuevasChange, demo: demoProp }: CorchoBoardProps
           <Button
             type="button"
             onClick={abrirCrear}
-            className={cn(BOTON_TINTA, 'h-10 shrink-0 gap-1.5 px-5')}
+            className={cn(BOTON_TINTA, 'h-10 shrink-0 gap-1.5 px-5 max-md:px-4')}
           >
             <Pin className="h-4 w-4" />
             <span className="hidden sm:inline">Pinchar una idea</span>

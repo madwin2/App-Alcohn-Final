@@ -232,7 +232,7 @@ export function BronceStockPanel() {
       ) : null}
 
       <div className="overflow-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm max-md:min-w-[720px]">
           <thead className="border-b bg-muted/30">
             <tr className="text-left">
               <th className="px-4 py-3">Planchuela</th>

@@ -1350,9 +1350,9 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
         ) : null}
       </div>
 
-      <div className="flex min-h-0 flex-1">
-        {/* Herramientas */}
-        <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-white/[0.06] py-2">
+      <div className="flex min-h-0 flex-1 max-md:flex-col">
+        {/* Herramientas (en el celular, una fila que se desliza) */}
+        <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-white/[0.06] py-2 max-md:w-full max-md:flex-row max-md:overflow-x-auto max-md:border-b max-md:border-r-0 max-md:px-2 max-md:py-1.5 max-md:[&>*]:shrink-0">
           <ToolBtn current={tool} onPick={setTool} t="mover" icon={MousePointer2} label="Mover (arrastrá lo seleccionado; sin selección, mueve la vista)" keyHint="V" />
           <ToolBtn current={tool} onPick={setTool} t="rect" icon={Square} label="Seleccionar rectángulo" keyHint="M" />
           <ToolBtn current={tool} onPick={setTool} t="lazo" icon={Lasso} label="Lazo: seleccionar a mano alzada" keyHint="L" />
@@ -1369,7 +1369,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
             pressed={Boolean(coloresSes)}
             disabled={!tab?.originalImg || !doc}
           />
-          <div className="my-1 h-px w-6 bg-white/10" />
+          <div className="my-1 h-px w-6 bg-white/10 max-md:mx-1 max-md:my-0 max-md:h-6 max-md:w-px" />
           <button
             type="button"
             className="w-9 rounded-md px-0.5 py-1 text-center text-[10px] leading-tight text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
@@ -1379,10 +1379,10 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
             <span className="block font-semibold tabular-nums text-foreground">{mm(brushMm, brushMm < 1 ? 2 : 1)}</span>
             mm
           </button>
-          <div className="my-1 h-px w-6 bg-white/10" />
+          <div className="my-1 h-px w-6 bg-white/10 max-md:mx-1 max-md:my-0 max-md:h-6 max-md:w-px" />
           <IconBtn onClick={deshacer} icon={Undo2} label="Deshacer (Ctrl+Z)" disabled={!puedeDeshacer} />
           <IconBtn onClick={rehacer} icon={Redo2} label="Rehacer (Ctrl+Y)" disabled={!puedeRehacer} />
-          <div className="my-1 h-px w-6 bg-white/10" />
+          <div className="my-1 h-px w-6 bg-white/10 max-md:mx-1 max-md:my-0 max-md:h-6 max-md:w-px" />
           <IconBtn
             onClick={() => offsetBy(1)}
             icon={PlusCircle}
@@ -1395,7 +1395,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
             label={`Afinar ${mm(OFFSET_STEP_MM)} mm ${docState.hasSel ? 'lo seleccionado' : 'todo'} (abre espacios y ojos; no afina trazos de menos de ${mm(MIN_BLACK_WIDTH_MM, 1)} mm)`}
             disabled={!doc || !docMmPerPx}
           />
-          <div className="my-1 h-px w-6 bg-white/10" />
+          <div className="my-1 h-px w-6 bg-white/10 max-md:mx-1 max-md:my-0 max-md:h-6 max-md:w-px" />
           <IconBtn
             onClick={() => setShowProblems((v) => !v)}
             icon={showProblems ? Eye : EyeOff}
@@ -1495,7 +1495,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
                     Arrastralo acá, pegalo con Ctrl+V o elegí un archivo. Sirve un PNG exportado de Photoshop con fondo transparente,
                     o cualquier imagen con fondo liso.
                   </p>
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-2 flex gap-2 max-md:flex-wrap max-md:justify-center">
                     <Button type="button" variant="outline" size="sm" className="rounded-full px-5" onClick={() => fileInputRef.current?.click()}>
                       Elegir imagen
                     </Button>
@@ -1566,7 +1566,7 @@ export const MuestrasWorkspace = forwardRef<MuestrasWorkspaceHandle, Props>(func
         </div>
 
         {/* Panel */}
-        <div className="w-[min(22rem,34vw)] shrink-0 border-l border-white/[0.06] p-3">
+        <div className="w-[min(22rem,34vw)] shrink-0 border-l border-white/[0.06] p-3 max-md:h-[46%] max-md:w-full max-md:overflow-y-auto max-md:border-l-0 max-md:border-t">
           {tab ? (
             <MuestraPanel
               meta={tab.meta}

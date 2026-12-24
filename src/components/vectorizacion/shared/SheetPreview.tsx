@@ -107,7 +107,7 @@ export function SheetPreview({
         </div>
         <p className="text-[15px] font-medium tracking-tight">Nada en la hoja</p>
         <p className="mt-1.5 max-w-[240px] text-[12px] leading-relaxed text-muted-foreground">
-          Tocá diseños a la derecha — se van armando acá.
+          Tocá diseños <span className="max-md:hidden">a la derecha</span><span className="md:hidden">de abajo</span> — se van armando acá.
         </p>
       </div>
     );

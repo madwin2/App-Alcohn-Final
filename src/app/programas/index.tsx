@@ -57,7 +57,7 @@ export default function ProgramasPage() {
   if (vista === 'mesa') {
     return (
       <AppMain className="bg-black">
-        <div className="flex h-screen min-h-[680px] flex-col p-4">
+        <div className="flex h-screen min-h-[680px] flex-col p-4 max-md:h-auto max-md:min-h-0 max-md:p-3">
           <MesaProgramas programs={programsApi} onOpenBoard={() => setVista('todos')} />
         </div>
         <Toaster />
@@ -67,7 +67,7 @@ export default function ProgramasPage() {
 
   return (
     <AppMain className="flex flex-col">
-      <div className="border-b bg-background p-6 space-y-4">
+      <div className="border-b bg-background p-6 space-y-4 max-md:p-4">
         <Button variant="ghost" size="sm" className="-ml-2" onClick={() => setVista('mesa')}>
           <ArrowLeft className="mr-1 size-4" />Mesa de armado
         </Button>
@@ -79,7 +79,7 @@ export default function ProgramasPage() {
         <ProgramBaseFilesUpload />
       </div>
 
-      <div className="flex-1 p-6 overflow-auto">
+      <div className="flex-1 p-6 overflow-auto max-md:p-4">
         {loading ? (
           <div className="flex items-center justify-center h-full">
             <p className="text-muted-foreground">Cargando programas...</p>

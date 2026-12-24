@@ -14,6 +14,8 @@ El Inicio no se scrollea como una página común: **cada movimiento de la rueda 
 | 2 | **Sellos Listos** (las cuatro colas de Ventas) |
 | 3 | **Pedidos prioritarios y con fecha límite** |
 
+En el **celular** no hay tandas: la página se desliza normal. Van en este orden: saludo, objetivos, notas, **Sellos Listos**, prioritarios, stock y tablero de Innovación. Las notas no se arrastran; tocalas para leerlas y marcar **Hecho**.
+
 ## Tanda 1: tu resumen
 
 ### Objetivos

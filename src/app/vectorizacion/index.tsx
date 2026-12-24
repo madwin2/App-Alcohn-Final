@@ -62,17 +62,17 @@ export default function VectorizacionPage() {
   }, [hydrateReviewQueue, reviewQueueHydrated, toast]);
 
   return (
-    <AppMain className="flex h-svh min-h-0 flex-col overflow-hidden">
-      <div className="shrink-0 border-b bg-background/90 px-6 py-4 backdrop-blur">
+    <AppMain className="flex h-svh min-h-0 flex-col overflow-hidden max-md:h-auto max-md:min-h-svh max-md:overflow-visible">
+      <div className="shrink-0 border-b bg-background/90 px-6 py-4 backdrop-blur max-md:px-4 max-md:py-3">
         <VectorizacionHeader />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col px-6 pb-4 pt-3">
+      <div className="flex min-h-0 flex-1 flex-col px-6 pb-4 pt-3 max-md:px-4 max-md:pb-2">
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value as typeof tab)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <TabsList className="mb-3 w-fit shrink-0">
+          <TabsList className="mb-3 w-fit shrink-0 max-md:w-full max-md:justify-start max-md:overflow-x-auto max-md:[&>*]:shrink-0">
             <TabsTrigger value="pedidos">Pedidos</TabsTrigger>
             <TabsTrigger value="lote">Lote libre</TabsTrigger>
             <TabsTrigger value="asignar">Asignar SVG</TabsTrigger>

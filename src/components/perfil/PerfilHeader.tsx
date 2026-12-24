@@ -68,7 +68,7 @@ export function PerfilHeader({ perfil, saldoVacaciones, className }: PerfilHeade
 
   return (
     <header className={cn('flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between', className)}>
-      <div className="flex min-w-0 items-center gap-5">
+      <div className="flex min-w-0 items-center gap-5 max-md:gap-4">
         <div className="relative size-20 shrink-0">
           <div className="size-full overflow-hidden rounded-3xl bg-white/[0.05]">
             {foto ? (
@@ -86,7 +86,7 @@ export function PerfilHeader({ perfil, saldoVacaciones, className }: PerfilHeade
           />
         </div>
         <div className="min-w-0">
-          <h1 className="truncate text-3xl font-semibold tracking-tight">{perfil.nombre}</h1>
+          <h1 className="truncate text-3xl font-semibold tracking-tight max-md:whitespace-normal max-md:text-2xl">{perfil.nombre}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{subtitulo}</p>
         </div>
       </div>

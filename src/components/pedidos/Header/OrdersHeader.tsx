@@ -56,7 +56,7 @@ export function OrdersHeader({
   return (
     <div className="space-y-4">
       {/* Título y búsqueda */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between max-md:flex-col max-md:items-stretch max-md:gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-bold">
             Pedidos
@@ -66,9 +66,9 @@ export function OrdersHeader({
           </p>
         </div>
         
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-md:flex-wrap">
           {/* Buscador */}
-          <div className="relative">
+          <div className="relative max-md:min-w-0 max-md:flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder={
@@ -78,10 +78,12 @@ export function OrdersHeader({
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 w-64"
+              className="pl-10 w-64 max-md:w-full"
             />
           </div>
 
+          {/* En celular estas acciones van en una fila que se desliza; en escritorio `contents` no cambia nada. */}
+          <div className="fila-deslizable contents max-md:order-last max-md:-mx-4 max-md:flex max-md:w-[calc(100%+2rem)] max-md:gap-2 max-md:px-4 [&>button]:max-md:h-10 [&>button]:max-md:shrink-0">
           <Button
             variant={searchAcrossDatabase ? 'default' : 'outline'}
             size="sm"
@@ -157,6 +159,8 @@ export function OrdersHeader({
               Exportar ventas
             </Button>
           )}
+
+          </div>
 
           {/* Nuevo Pedido */}
           <Button

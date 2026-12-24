@@ -114,7 +114,7 @@ export function MuestraPanel(props: Props) {
 
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden max-md:h-auto max-md:overflow-visible">
       <div className="grid shrink-0 grid-cols-2 gap-2">
         <div className="space-y-1">
           <Label htmlFor="muestra-nombre" className="text-[11px] text-muted-foreground">

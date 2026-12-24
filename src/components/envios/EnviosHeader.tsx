@@ -73,7 +73,7 @@ export function EnviosHeader({
   const navigate = useNavigate();
 
   return (
-    <div className="sticky top-0 z-20 border-b bg-background/90 px-5 py-3 backdrop-blur">
+    <div className="sticky top-0 z-20 border-b bg-background/90 px-5 py-3 backdrop-blur max-md:px-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2">
           <Button
@@ -94,7 +94,7 @@ export function EnviosHeader({
               ) : null}
               {TITLE[carrierFilter]}
             </h1>
-            <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">{SUBTITLE[carrierFilter]}</p>
+            <p className="mt-0.5 max-w-xl text-xs text-muted-foreground max-md:hidden">{SUBTITLE[carrierFilter]}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -123,8 +123,8 @@ export function EnviosHeader({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <div className="inline-flex flex-wrap gap-1 rounded-full border border-border bg-card p-1">
+      <div className="mt-3 flex flex-wrap items-center gap-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&>*]:shrink-0">
+        <div className="inline-flex flex-wrap gap-1 max-md:flex-nowrap max-md:[&>button]:whitespace-nowrap max-md:[&>button]:py-1.5 rounded-full border border-border bg-card p-1">
           {FILTERS.map((filter) => {
             const active = carrierFilter === filter.id;
             const count = counts[filter.countKey];

@@ -135,7 +135,7 @@ export function ComprasCard({ mes, etiquetaMes }: { mes: string; etiquetaMes: st
         <Estado tono="aviso">Falta crear la tabla de compras en la base (migración pendiente).</Estado>
       ) : (
         <>
-          <div className="grid gap-2 rounded-2xl bg-white/[0.03] p-3 sm:grid-cols-12">
+          <div className="grid gap-2 rounded-2xl bg-white/[0.03] p-3 max-md:grid-cols-1 sm:grid-cols-12">
             <input type="date" aria-label="Fecha" className={`${inputCls} sm:col-span-3`} value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })} />
             <input aria-label="Proveedor" placeholder="Proveedor" className={`${inputCls} sm:col-span-4`} value={form.proveedor} onChange={(e) => setForm({ ...form, proveedor: e.target.value })} />
             <select aria-label="Rubro" className={`${inputCls} sm:col-span-5`} value={form.rubro} onChange={(e) => setForm({ ...form, rubro: e.target.value as RubroCompra })}>

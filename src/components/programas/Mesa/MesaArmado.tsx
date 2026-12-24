@@ -406,8 +406,8 @@ export function MesaArmado({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+    <div className="flex h-full min-h-0 flex-col gap-3 max-md:h-auto">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 max-md:gap-x-2">
         <Segmented value={machine} onChange={onMachine} options={MACHINES.map((m) => ({ id: m.id, label: m.label }))} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -476,8 +476,8 @@ export function MesaArmado({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-        <div className="ml-auto flex items-center gap-1">
-          <button type="button" className={cn(PILL_GHOST, 'px-2')} onClick={() => setShortcuts(true)} aria-label="Atajos de teclado" title="Atajos de teclado (?)"><Keyboard className="size-4" /></button>
+        <div className="ml-auto flex items-center gap-1 max-md:ml-0 max-md:w-full max-md:overflow-x-auto max-md:[&>button]:shrink-0">
+          <button type="button" className={cn(PILL_GHOST, 'px-2 max-md:hidden')} onClick={() => setShortcuts(true)} aria-label="Atajos de teclado" title="Atajos de teclado (?)"><Keyboard className="size-4" /></button>
           {onOpenBoard ? <button type="button" className={PILL_GHOST} onClick={onOpenBoard} title="Tablero con todos los programas: ABC, terminados, papelera, bloqueo e historial"><LayoutGrid className="size-4" />Todos los programas</button> : null}
           <button type="button" className={PILL_GHOST} onClick={onSetup} title="Soporte y plantillas de la máquina"><SlidersHorizontal className="size-4" />Máquina {MACHINE_LABEL[machine]}</button>
         </div>
@@ -491,7 +491,7 @@ export function MesaArmado({
         </Panel>
       ) : (
         <>
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-[288px_minmax(0,1fr)_316px] lg:overflow-visible 2xl:grid-cols-[312px_minmax(0,1fr)_356px]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto max-md:overflow-visible lg:grid-cols-[288px_minmax(0,1fr)_316px] lg:overflow-visible 2xl:grid-cols-[312px_minmax(0,1fr)_356px]">
             <MesaQueue queue={machineQueue} misfits={misfits} today={today} disabled={readOnly || !!fill} fillPreview={fillInfo}
               onDragStart={(s) => { setDragging(s); setView('2d'); }}
               onHover={setHovered}
@@ -500,7 +500,7 @@ export function MesaArmado({
               onFill={openFill} onFillApply={applyFill} onFillCancel={() => setFill(null)}
               onGoMachine={onMachine} />
 
-            <Panel label="Planchuelas" className="relative flex min-h-[60vh] flex-col p-3 lg:min-h-0">
+            <Panel label="Planchuelas" className="relative flex min-h-[60vh] flex-col p-3 max-md:order-first max-md:h-[52vh] max-md:min-h-0 lg:min-h-0">
               <div className="min-h-0 flex-1" data-mesa-canvas>
                 <FixtureScene doc={shownDoc!} view={view} camera={camera} selectedId={selectedId} dragging={dragging} candidate={dragging ? null : hovered}
                   readOnly={readOnly || !!fill} warnings={warnings} extraInvalid={aspireBad} highlightIds={highlight} showZones={zonesOn}

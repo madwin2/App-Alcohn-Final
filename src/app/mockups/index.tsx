@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Download, PenTool, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, PenTool, Search } from 'lucide-react';
 import { AppMain } from '@/components/layout/AppMain';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import {
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils/cn';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { downloadMockupAsset, hasMockupHistoryPreview, resolveMockupStorageRef } from '@/lib/utils/mockupStorage';
 import { listMockupSolicitudes, resolveMockupWhatsapp, type MockupSolicitudListRow } from '@/lib/supabase/services/mockupSolicitudes.service';
 import { MockupStorageImage } from './MockupStorageImage';
@@ -75,6 +76,7 @@ async function downloadBaseMockupFile(item: MockupSolicitudListRow): Promise<voi
 
 function HistoryItemCell({ item, onOpenInEditor }: { item: MockupSolicitudListRow; onOpenInEditor: () => void }) {
   const { toast } = useToast();
+  const isMobile = useIsMobile();
   const thumb = thumbKind(item);
   const canDownloadOptimized = hasOptimizedAsset(item);
   const canDownloadBase = hasBaseAsset(item);
@@ -167,6 +169,13 @@ function HistoryItemCell({ item, onOpenInEditor }: { item: MockupSolicitudListRo
       <ContextMenuTrigger asChild>
         <div
           title="Clic derecho: abrir en el editor o descargar archivos"
+          onClick={(e) => {
+            // En el celular no hay clic derecho: un toque abre el mismo menú.
+            if (!isMobile) return;
+            e.currentTarget.dispatchEvent(
+              new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY }),
+            );
+          }}
           className={cn(
             'group block w-full min-w-0 max-w-full rounded-3xl outline-none [-webkit-tap-highlight-color:transparent] ring-offset-0 focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-0',
           )}
@@ -199,6 +208,7 @@ function HistoryItemCell({ item, onOpenInEditor }: { item: MockupSolicitudListRo
 }
 
 export default function MockupsPage() {
+  const isMobile = useIsMobile();
   const [history, setHistory] = useState<MockupSolicitudListRow[]>([]);
 
   /** 0 = carril en página de creaciones. 1 = carril en historial (misma transición vertical que entre páginas de muestras). */
@@ -306,6 +316,14 @@ export default function MockupsPage() {
       if (h < 40 || w < 40) return;
       setHistoryPagePx(Math.max(220, Math.round(h)));
 
+      // Celular: dos columnas y la página se desliza con el dedo.
+      if (isMobile) {
+        setHistoryGridCols(2);
+        setHistoryGridRows(8);
+        setSlotsPerPage(16);
+        return;
+      }
+
       const gapX = 12;
       const gapY = 16;
       const minColW = 100;
@@ -358,7 +376,7 @@ export default function MockupsPage() {
       window.clearTimeout(t);
       ro.disconnect();
     };
-  }, [filteredHistory.length, tanda]);
+  }, [filteredHistory.length, tanda, isMobile]);
 
   useEffect(() => {
     const bumpCooldown = () => {
@@ -443,11 +461,11 @@ export default function MockupsPage() {
     <AppMain className="flex h-dvh min-h-0 flex-col overflow-hidden bg-transparent p-0">
       <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-transparent px-4 py-3 sm:px-6 sm:py-4 max-w-[1920px]">
         <div className="relative z-10 flex min-h-0 flex-1 flex-col bg-transparent">
-          <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 pb-3">
+          <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 pb-3 max-md:flex-nowrap max-md:items-center max-md:pb-2">
             <div className="min-w-0 space-y-0.5 rounded-lg bg-black/25 px-1 py-0.5 backdrop-blur-md sm:bg-black/20">
               <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Generador de Mockups</h1>
               <p
-                className="text-xs text-muted-foreground sm:text-sm max-w-2xl line-clamp-2"
+                className="text-xs text-muted-foreground sm:text-sm max-w-2xl line-clamp-2 max-md:hidden"
               >
                 Retocá el logo hasta que la fresa pase por todos lados y generá la muestra. El historial está abajo (rueda fuera
                 del editor, Av Pág o «Historial»).
@@ -459,11 +477,15 @@ export default function MockupsPage() {
               size="sm"
               className="shrink-0"
               onClick={() => {
+                if (isMobile && tanda === 1) {
+                  setTanda(0);
+                  return;
+                }
                 setTanda(1);
                 setHistoryPage(0);
               }}
             >
-              Historial
+              {isMobile && tanda === 1 ? 'Volver al editor' : 'Historial'}
             </Button>
           </div>
 
@@ -471,7 +493,7 @@ export default function MockupsPage() {
             <div
               className={cn(
                 'flex shrink-0 items-end justify-between gap-2 px-0.5 pb-2 pt-1 transition-opacity duration-300 ease-out',
-                tanda === 0 ? 'pointer-events-none opacity-0' : 'opacity-100',
+                tanda === 0 ? 'pointer-events-none opacity-0 max-md:hidden' : 'opacity-100',
               )}
               aria-hidden={tanda === 0}
             >
@@ -482,9 +504,34 @@ export default function MockupsPage() {
                   <span className="text-muted-foreground/70"> · {filteredHistory.length} muestras</span>
                 ) : null}
               </p>
+              <div className="flex gap-1 md:hidden">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Página anterior"
+                  disabled={historyPage === 0}
+                  onClick={() => setHistoryPage((p) => Math.max(p - 1, 0))}
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Página siguiente"
+                  disabled={historyPage >= totalPages - 1}
+                  onClick={() => setHistoryPage((p) => Math.min(p + 1, totalPages - 1))}
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden />
+                </Button>
+              </div>
             </div>
 
-            <div ref={historyViewportRef} className="relative min-h-0 flex-1 overflow-hidden px-0.5 pb-28">
+            <div
+              ref={historyViewportRef}
+              className={cn('relative min-h-0 flex-1 overflow-hidden px-0.5 pb-28', tanda === 0 ? 'max-md:pb-2' : 'max-md:pb-16')}
+            >
               <div
                 className={cn('flex flex-col', MOCKUPS_SHEET_TWEEN)}
                 style={{
@@ -569,9 +616,10 @@ export default function MockupsPage() {
         <div
           className={cn(
             'pointer-events-none fixed bottom-6 z-40 flex justify-center transition-opacity duration-500 ease-out',
+            'max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-md:z-30',
             tanda >= 1 ? 'opacity-100' : 'opacity-0',
           )}
-          style={{ left: 'max(1rem, calc(5rem + 1rem))', right: '1rem' }}
+          style={{ left: isMobile ? '1rem' : 'max(1rem, calc(5rem + 1rem))', right: '1rem' }}
         >
           <div
             data-mockup-history-search

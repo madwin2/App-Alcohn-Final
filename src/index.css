@@ -91,6 +91,38 @@
   }
 }
 
+/* —— Celular (menos de 768 px): ajustes generales ——
+   Todo queda dentro del media query para no afectar la versión de escritorio. */
+@media (max-width: 767.98px) {
+  @layer components {
+    /* Los diálogos sin alto propio nunca se salen de la pantalla. Las clases de cada uno mandan. */
+    .dialogo-app {
+      max-height: calc(100dvh - 1rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-radius: 0.75rem;
+    }
+  }
+
+  /* Filas de botones o pestañas que se deslizan de costado. */
+  .fila-deslizable {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .fila-deslizable::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* iPhone hace zoom solo al tocar un campo con letra menor a 16 px. */
+@media (max-width: 767.98px) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 /* —— Nuevo pedido dentro del panel lateral de la extensión de WhatsApp ——
    El panel mide ~400 px: las grillas del formulario (2, 3 o 6 columnas)
    pasan a una sola y las botoneras se acomodan en varias líneas. */

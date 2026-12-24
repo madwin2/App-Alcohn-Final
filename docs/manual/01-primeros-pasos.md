@@ -43,6 +43,14 @@ Abajo del menú está tu foto y nombre: tocá esa zona para ir a **Mi perfil** (
 
 El **Centro Alcohn** (manual y asistente) no está en el menú: se abre con el botón del libro, abajo a la derecha, arriba de la campanita de notificaciones ([capítulo 16](16-centro-alcohn.md)).
 
+### En el celular
+
+En el celular no hay menú lateral: abajo hay una barra fija con **Inicio**, **Pedidos**, **Producción**, **Avisos** (la campanita) y **Más**. En **Más** están las demás pantallas, el **Centro Alcohn**, tu perfil y, arriba, el botón para cerrar sesión (pide confirmación).
+
+- **Pedidos** y **Producción** se ven como tarjetas. **Detalle** muestra el resto de los datos.
+- Las opciones del clic derecho están en los tres puntitos (**⋯**) de cada tarjeta.
+- Las filas de botones y las tablas anchas (por ejemplo, las de Envíos) se deslizan de costado.
+
 ### Los numeritos del menú
 
 Algunas opciones muestran un número rojo:

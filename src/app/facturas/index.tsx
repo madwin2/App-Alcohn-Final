@@ -76,7 +76,7 @@ function EditorReceptor({ f, onGuardar, onCancelar }: { f: Factura; onGuardar: (
   const valido = (docTipo === 96 ? limpio.length >= 7 && limpio.length <= 8 : limpio.length === 11) && nombre.trim().length > 1;
   const input = 'h-9 rounded-lg bg-white/[0.05] px-3 text-sm outline-none focus:ring-1 focus:ring-white/20';
   return (
-    <div className="mt-3 grid gap-2 rounded-2xl bg-white/[0.03] p-3 md:grid-cols-12">
+    <div className="mt-3 grid gap-2 rounded-2xl bg-white/[0.03] p-3 max-md:grid-cols-1 md:grid-cols-12">
       <select className={`${input} md:col-span-2`} value={docTipo} onChange={(e) => setDocTipo(Number(e.target.value) as 80 | 96)} aria-label="Tipo de documento">
         <option value={96}>DNI</option>
         <option value={80}>CUIT</option>
@@ -271,20 +271,20 @@ export default function FacturasPage() {
                 {lista.map((f) => (
                   <Panel key={f.id} className="p-4 sm:p-5">
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                      <div className="w-56 min-w-0">
+                      <div className="w-56 min-w-0 max-md:w-full">
                         <p className="truncate font-medium">{f.clienteNombre}</p>
                         <p className="truncate text-xs text-muted-foreground">
                           Venta {fechaCorta(f.ventaCreatedAt)} ·{' '}
                           {f.receptorDocNumero ? `${DOC_LABEL[f.receptorDocTipo ?? 96] ?? 'Doc'} ${f.receptorDocNumero}` : 'sin CUIT/DNI'}
                         </p>
                       </div>
-                      <div className="w-44">
+                      <div className="w-44 max-md:w-full">
                         <p className="font-medium tabular-nums">
                           Factura {letra(f.tipoComprobante)} · {formatArs(f.importeTotal)}
                         </p>
                         <p className="text-xs text-muted-foreground tabular-nums">IVA {formatArs(f.importeIva)}</p>
                       </div>
-                      <div className="min-w-[220px] flex-1">
+                      <div className="min-w-[220px] flex-1 max-md:basis-full">
                         {f.estado === 'emitida' ? (
                           <Estado tono="ok">
                             N° {String(f.puntoVenta).padStart(5, '0')}-{String(f.numero).padStart(8, '0')} · CAE {f.cae}
@@ -305,7 +305,7 @@ export default function FacturasPage() {
                           </p>
                         ) : null}
                       </div>
-                      <div className="ml-auto flex flex-wrap items-center gap-2">
+                      <div className="ml-auto flex flex-wrap items-center gap-2 max-md:ml-0 max-md:[&>button]:h-10">
                         <Button type="button" variant="ghost" className="h-8 rounded-full px-3 text-xs" onClick={() => setAbierta(abierta === f.id ? null : f.id)}>
                           {abierta === f.id ? 'Ocultar' : 'Detalle y comprobantes'}
                         </Button>

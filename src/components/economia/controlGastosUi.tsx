@@ -36,8 +36,8 @@ export function Panel({ className, children }: { className?: string; children: R
 
 export function PanelTitle({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-5 flex items-start justify-between gap-3">
-      <div className="min-w-0">
+    <div className="mb-5 flex items-start justify-between gap-3 max-md:flex-wrap">
+      <div className="min-w-0 max-md:flex-1 max-md:basis-44">
         <h3 className="text-[15px] font-medium text-foreground">{title}</h3>
         {sub ? <p className="mt-0.5 text-[13px] text-muted-foreground">{sub}</p> : null}
       </div>
@@ -124,14 +124,14 @@ export function Segmentado<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-full bg-white/[0.06] p-0.5 text-xs">
+    <div className="inline-flex rounded-full bg-white/[0.06] p-0.5 text-xs max-md:max-w-full max-md:overflow-x-auto max-md:[scrollbar-width:none]">
       {opciones.map((o) => (
         <button
           key={o.valor}
           type="button"
           onClick={() => onChange(o.valor)}
           className={cn(
-            'rounded-full px-3 py-1 transition-colors',
+            'rounded-full px-3 py-1 transition-colors max-md:shrink-0 max-md:whitespace-nowrap max-md:py-2',
             o.valor === valor ? 'bg-white/[0.14] text-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >

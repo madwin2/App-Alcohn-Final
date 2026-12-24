@@ -164,7 +164,7 @@ export function WhatsNewDialog({ content, open, onClose, startAt = 0 }: WhatsNew
           <DialogTitle className="sr-only">{activePage.heading}</DialogTitle>
           <DialogDescription className="sr-only">{activePage.body}</DialogDescription>
 
-          <div className="relative -mt-3 h-[8.25rem] overflow-hidden" aria-hidden>
+          <div className="relative -mt-3 h-[8.25rem] max-md:h-[12rem] overflow-hidden" aria-hidden>
             <div
               className="flex h-full ease-[cubic-bezier(0.22,1.15,0.36,1)] motion-reduce:transition-none"
               style={{
@@ -182,7 +182,7 @@ export function WhatsNewDialog({ content, open, onClose, startAt = 0 }: WhatsNew
                 >
                   <p
                     className={cn(
-                      'text-left text-[1.7rem] font-semibold leading-[1.12] tracking-tight text-white text-balance',
+                      'text-left text-[1.7rem] max-md:text-[1.4rem] font-semibold leading-[1.12] tracking-tight text-white text-balance',
                       page.kind === 'intro' && 'whitespace-pre-line',
                     )}
                   >

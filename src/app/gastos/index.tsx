@@ -810,7 +810,7 @@ export default function GastosPage() {
         </div>
 
         {/* ---------- Carga a mano ---------- */}
-        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <div className="grid gap-4 max-md:grid-cols-1 lg:grid-cols-2 lg:items-start">
           <Panel>
             <PanelTitle
               title="Sueldos y gastos fijos"

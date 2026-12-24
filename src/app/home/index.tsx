@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils/cn';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import type { Order, OrderItem } from '@/lib/types';
 import { itemCuentaComoVenta, ordenCuentaComoVenta } from '@/lib/pedidos/tipoPedido';
 import { OrderTypeBadge } from '@/components/pedidos/OrderTypeBadge';
@@ -176,7 +177,10 @@ export default function HomePage() {
   // Cada gesto de scroll sube/baja una tanda (no es scroll libre).
   const [tanda, setTanda] = useState(0);
   const TOTAL_TANDAS = 3;
+  // En el celular no hay tandas: la página se desliza normal y se ve todo.
+  const isMobile = useIsMobile();
   useEffect(() => {
+    if (isMobile) return;
     let cooldown = false;
     // Evita que el snap por tandas interfiera cuando hay un modal/diálogo abierto
     // (Radix marca el diálogo con data-state="open") o cuando el evento viene de un
@@ -237,7 +241,7 @@ export default function HomePage() {
       window.removeEventListener('wheel', handleWheel);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [isMobile]);
 
   const fetchColleagueTasks = useCallback(async () => {
     if (!user?.id || !isAuthenticated) return;
@@ -534,21 +538,21 @@ export default function HomePage() {
   const dailyProgress = DAILY_GOAL > 0 ? Math.min((dailyItems / DAILY_GOAL) * 100, 100) : 0;
 
   return (
-    <AppMain className="relative h-screen overflow-hidden p-0">
-      <main className="relative h-screen overflow-hidden">
+    <AppMain className="relative h-screen overflow-hidden p-0 max-md:h-auto max-md:overflow-visible">
+      <main className="relative h-screen overflow-hidden max-md:flex max-md:h-auto max-md:flex-col max-md:gap-6 max-md:px-4 max-md:pt-4">
         {/* HERO siempre visible: top bar + 3 columnas (Stock | Personaje | Espacio).
             No hay scroll de página: cada gesto de scroll dispara una tanda. */}
-        <section className="absolute inset-0 flex flex-col px-8 pt-8 pb-0 overflow-hidden">
+        <section className="absolute inset-0 flex flex-col px-8 pt-8 pb-0 overflow-hidden max-md:contents">
         {/* Primera fila: objetivos · usuarios · botones (grid de 3 columnas iguales para que la cápsula quede centrada al viewport) */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-10 w-full items-start shrink-0">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-10 w-full items-start shrink-0 max-md:order-2 max-md:gap-5">
           {/* Columna izquierda: Objetivos */}
           <div className="flex flex-col gap-4 w-full xl:max-w-[320px]">
           {/* Objetivos */}
-          <div className="flex flex-col justify-center gap-3 text-xs h-[120px] w-[220px]">
+          <div className="flex flex-col justify-center gap-3 text-xs h-[120px] w-[220px] max-md:h-auto max-md:w-full">
             <h2 className="text-lg font-semibold tracking-tight">Objetivos</h2>
             {metaVentas && metaHoy ? (
               <>
-                <div className="space-y-1 w-[220px]">
+                <div className="space-y-1 w-[220px] max-md:w-full">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-muted-foreground">Sellos del mes</span>
                     <span className="text-[11px] text-muted-foreground">
@@ -567,7 +571,7 @@ export default function HomePage() {
                     />
                   </div>
                 </div>
-                <div className="space-y-1 w-[220px]">
+                <div className="space-y-1 w-[220px] max-md:w-full">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-muted-foreground">Sellos de hoy</span>
                     <span className="text-[11px] text-muted-foreground">
@@ -585,14 +589,14 @@ export default function HomePage() {
                     />
                   </div>
                 </div>
-                <p className="text-[10px] leading-tight text-muted-foreground w-[220px]">
+                <p className="text-[10px] leading-tight text-muted-foreground w-[220px] max-md:w-full max-md:text-xs">
                   Mínimo para no perder: {metaVentas.equilibrioSellos} en el mes ({Math.ceil(metaHoy.necesarioPorDiaEquilibrio)} por día).
                   {metaDeOtroMes ? ' Meta del mes anterior hasta que se actualice.' : ''}
                 </p>
               </>
             ) : (
               <>
-            <div className="space-y-1 w-[220px]">
+            <div className="space-y-1 w-[220px] max-md:w-full">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-muted-foreground">Ventas totales del mes</span>
                 <span className="text-[11px] text-muted-foreground">
@@ -606,7 +610,7 @@ export default function HomePage() {
                 />
               </div>
             </div>
-            <div className="space-y-1 w-[220px]">
+            <div className="space-y-1 w-[220px] max-md:w-full">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-muted-foreground">Ventas del día</span>
                 <span className="text-[11px] text-muted-foreground">
@@ -639,7 +643,7 @@ export default function HomePage() {
               .filter((u): u is { id: string; name: string; profile: string; barraVideo: string | null } => !!u.profile);
 
             if (usersWithPhoto.length === 0) {
-              return <div className="min-h-[120px]" />;
+              return <div className="min-h-[120px] max-md:hidden" />;
             }
 
             return (
@@ -648,7 +652,7 @@ export default function HomePage() {
           })()}
 
           {/* Botones add - al mismo nivel que Objetivos y usuarios */}
-          <div className="flex items-center gap-2 min-h-[120px] justify-center xl:justify-end">
+          <div className="flex items-center gap-2 min-h-[120px] justify-center xl:justify-end max-md:min-h-0 max-md:gap-6">
             <button
               type="button"
               onClick={() => setIsAdding(true)}
@@ -679,20 +683,25 @@ export default function HomePage() {
         {/* Sticky notes - posición absoluta dentro del hero, flotan sobre el contenido */}
         <div
           ref={containerRef}
-          className="absolute left-8 right-8 top-[136px] bottom-[42vh] pointer-events-none z-30"
-          style={{ minHeight: 200 }}
+          className={cn(
+            'absolute left-8 right-8 top-[136px] bottom-[42vh] pointer-events-none z-30',
+            'max-md:static max-md:order-3 max-md:flex max-md:flex-wrap max-md:justify-center max-md:gap-3',
+            isMobile && !isAdding && notes.length === 0 && stickyColleagueTasks.length === 0 && 'hidden',
+          )}
+          style={isMobile ? undefined : { minHeight: 200 }}
         >
             {/* Notas propias (grises) - arrastrables */}
             {notes.map((note) => (
               <div
                 key={note.id}
                 className={cn(
-                  'group absolute w-[82px] h-[82px] transition-all duration-300 ease-out cursor-grab active:cursor-grabbing pointer-events-auto',
+                  'group absolute w-[82px] h-[82px] transition-all duration-300 ease-out cursor-grab active:cursor-grabbing pointer-events-auto max-md:relative max-md:h-24 max-md:w-24 max-md:cursor-pointer',
                   removingId === note.id && 'scale-0 opacity-0 pointer-events-none',
                   draggingId === note.id && 'z-50 cursor-grabbing',
                 )}
-                style={{ left: note.x, top: note.y }}
-                onPointerDown={(e) => handlePointerDown(e, note.id, note.x, note.y, true)}
+                style={isMobile ? undefined : { left: note.x, top: note.y }}
+                onPointerDown={isMobile ? undefined : (e) => handlePointerDown(e, note.id, note.x, note.y, true)}
+                onClick={isMobile ? () => setOpenNote({ id: note.id, personal: true }) : undefined}
               >
                 <img
                   src={stickyNoteTaskSvg}
@@ -702,7 +711,7 @@ export default function HomePage() {
                 <div className="absolute inset-0 flex items-center justify-center p-2 text-[10px] text-foreground text-center leading-tight overflow-hidden pointer-events-none">
                   <span className="whitespace-pre-wrap line-clamp-3">{note.text}</span>
                 </div>
-                <div className="absolute inset-0 bg-black/50 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-lg flex flex-col items-center justify-center gap-1">
+                <div className="absolute inset-0 bg-black/50 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-lg flex flex-col items-center justify-center gap-1 max-md:hidden">
                   <span className="text-[10px] text-white/60">Tocá para leer</span>
                   <button
                     type="button"
@@ -732,14 +741,13 @@ export default function HomePage() {
               <div
                 key={task.id}
                 className={cn(
-                  'group absolute w-[82px] h-[82px] transition-all duration-300 ease-out cursor-grab active:cursor-grabbing pointer-events-auto z-20',
+                  'group absolute w-[82px] h-[82px] transition-all duration-300 ease-out cursor-grab active:cursor-grabbing pointer-events-auto z-20 max-md:relative max-md:h-24 max-md:w-24 max-md:cursor-pointer',
                   removingColleagueId === task.id && 'scale-0 opacity-0 pointer-events-none',
                   draggingId === task.id && 'z-50 cursor-grabbing',
                 )}
-                style={{ left, top }}
-                onPointerDown={(e) =>
-                  handlePointerDown(e, task.id, left, top, false)
-                }
+                style={isMobile ? undefined : { left, top }}
+                onPointerDown={isMobile ? undefined : (e) => handlePointerDown(e, task.id, left, top, false)}
+                onClick={isMobile ? () => setOpenNote({ id: task.id, personal: false }) : undefined}
               >
                 <img
                   src={stickyNoteTaskWorkmateSvg}
@@ -754,7 +762,7 @@ export default function HomePage() {
                     </span>
                   ) : null}
                 </div>
-                <div className="absolute inset-0 bg-black/50 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-lg flex flex-col items-center justify-center gap-1">
+                <div className="absolute inset-0 bg-black/50 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-lg flex flex-col items-center justify-center gap-1 max-md:hidden">
                   <span className="text-[10px] text-white/60">Tocá para leer</span>
                   <button
                     type="button"
@@ -774,7 +782,7 @@ export default function HomePage() {
             {/* Formulario agregar nota propia (cuando está activo) */}
             {isAdding ? (
               <div
-                className="absolute left-0 top-0 w-[140px] h-[140px] animate-in fade-in zoom-in-95 duration-300 overflow-hidden z-40 pointer-events-auto"
+                className="absolute left-0 top-0 w-[140px] h-[140px] max-md:relative max-md:order-first max-md:h-56 max-md:w-56 animate-in fade-in zoom-in-95 duration-300 overflow-hidden z-40 pointer-events-auto"
                 style={{ animationDuration: '300ms' }}
               >
                 <img
@@ -782,7 +790,7 @@ export default function HomePage() {
                   alt=""
                   className="absolute inset-0 w-full h-full object-contain pointer-events-none"
                 />
-                <div className="absolute inset-[10%] flex flex-col min-w-0 overflow-hidden">
+                <div className="absolute inset-[10%] max-md:inset-[13%] flex flex-col min-w-0 overflow-hidden">
                   <textarea
                     autoFocus
                     value={draftText}
@@ -804,7 +812,7 @@ export default function HomePage() {
                         setIsAdding(false);
                         setDraftText('');
                       }}
-                      className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                      className="text-[10px] text-muted-foreground hover:text-foreground transition-colors max-md:py-1 max-md:text-sm"
                     >
                       Cancelar
                     </button>
@@ -817,7 +825,7 @@ export default function HomePage() {
                           setIsAdding(false);
                         }
                       }}
-                      className="text-[10px] text-foreground hover:text-white transition-colors font-medium"
+                      className="text-[10px] text-foreground hover:text-white transition-colors font-medium max-md:py-1 max-md:text-sm"
                     >
                       Listo
                     </button>
@@ -884,7 +892,7 @@ export default function HomePage() {
           const hasInicioMedia = Boolean(inicioVideo || inicioImage);
           const stockEmpty = stockReplenishVms.length === 0;
           // Estilos compartidos: cards laterales se contraen al scrollear (tanda > 0).
-          const lateralCollapseStyle: React.CSSProperties = {
+          const lateralCollapseStyle: React.CSSProperties = isMobile ? {} : {
             maxHeight: tanda === 0 ? '100%' : 0,
             opacity: tanda === 0 ? 1 : 0,
             transform: tanda === 0 ? 'translateY(0)' : 'translateY(-12px)',
@@ -897,10 +905,10 @@ export default function HomePage() {
           };
 
           return (
-            <div className="flex-1 grid grid-cols-1 xl:grid-cols-3 gap-6 min-h-0 mt-4 relative">
+            <div className="flex-1 grid grid-cols-1 xl:grid-cols-3 gap-6 min-h-0 mt-4 relative max-md:contents">
               {/* Columna 1: Stock */}
               <div
-                className="self-start overflow-visible transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+                className="self-start overflow-visible transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform max-md:order-5 max-md:w-full"
                 style={lateralCollapseStyle}
               >
                 {stockEmpty ? (
@@ -917,7 +925,7 @@ export default function HomePage() {
               </div>
 
               {/* Columna 2: Personaje grande, llega hasta el final del hero. Saludo superpuesto. */}
-              <div className="relative flex flex-col items-center overflow-hidden">
+              <div className="relative flex flex-col items-center overflow-hidden max-md:order-1 max-md:-mx-4 max-md:-mt-4 max-md:h-[240px] max-md:shrink-0">
                 {/* Glow radial cálido de fondo */}
                 <div
                   aria-hidden
@@ -954,13 +962,13 @@ export default function HomePage() {
                         loop
                         playsInline
                         aria-label={userName}
-                        className="h-[940px] md:h-[1140px] w-auto max-w-none object-contain object-top select-none drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)] -mt-10"
+                        className="h-[940px] md:h-[1140px] w-auto max-w-none object-contain object-top select-none drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)] -mt-10 max-md:-mt-3 max-md:h-[400px]"
                       />
                     ) : (
                       <img
                         src={inicioImage!}
                         alt={userName}
-                        className="h-[940px] md:h-[1140px] w-auto max-w-none object-contain object-top select-none drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)] -mt-10"
+                        className="h-[940px] md:h-[1140px] w-auto max-w-none object-contain object-top select-none drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)] -mt-10 max-md:-mt-3 max-md:h-[400px]"
                         draggable={false}
                       />
                     )}
@@ -979,11 +987,11 @@ export default function HomePage() {
 
                 {/* Saludo SUPERPUESTO al personaje (absolute bottom). Aparece al cargar y desaparece al scrollear. */}
                 <div
-                  className="absolute inset-x-0 bottom-6 z-20 text-center px-4 space-y-1 will-change-transform pointer-events-none"
+                  className="absolute inset-x-0 bottom-6 max-md:bottom-2 z-20 text-center px-4 space-y-1 will-change-transform pointer-events-none"
                   style={{
-                    opacity: tanda === 0 && greetingVisible ? 1 : 0,
+                    opacity: (isMobile || tanda === 0) && greetingVisible ? 1 : 0,
                     transform:
-                      tanda === 0 && greetingVisible
+                      (isMobile || tanda === 0) && greetingVisible
                         ? 'translateY(0)'
                         : tanda === 0
                           ? 'translateY(24px)'
@@ -992,10 +1000,10 @@ export default function HomePage() {
                       'opacity 900ms cubic-bezier(0.22,1,0.36,1), transform 900ms cubic-bezier(0.22,1,0.36,1)',
                   }}
                 >
-                  <h1 className="text-5xl md:text-7xl font-semibold tracking-tight drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]">
+                  <h1 className="text-5xl md:text-7xl max-md:text-3xl font-semibold tracking-tight drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)]">
                     Hola {userName.split(' ')[0]}!
                   </h1>
-                  <p className="text-2xl md:text-3xl text-muted-foreground drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
+                  <p className="text-2xl md:text-3xl max-md:text-base text-muted-foreground drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
                     Bienvenido a Alcohn.
                   </p>
                 </div>
@@ -1003,7 +1011,7 @@ export default function HomePage() {
 
               {/* Columna 3: Espacio futuro - sin borde (placeholder hasta agregar contenido) */}
               <div
-                className="rounded-2xl overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+                className="rounded-2xl overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform max-md:order-6"
                 style={placeholderStyle}
               >
                 <UserTaskWidget
@@ -1019,13 +1027,13 @@ export default function HomePage() {
         {/* Stack de tandas en la zona inferior del viewport. Cada una se controla con `tanda`.
             Acumulación: cuando entra una nueva, la anterior se contrae hacia arriba.
             Si no hay espacio, la más vieja desaparece. */}
-        <div className="absolute inset-x-0 bottom-0 z-10 px-8 pb-8 flex flex-col gap-4 pointer-events-none">
+        <div className="absolute inset-x-0 bottom-0 z-10 px-8 pb-8 flex flex-col gap-4 pointer-events-none max-md:static max-md:order-4 max-md:gap-6 max-md:p-0">
           {/* Sellos listos: visible cuando tanda >= 1. Se contrae cuando llega Prioritarios (tanda=2).
               Animamos solo max-height + translateY (sin opacity) para que el blur del glass se vea
               desde el primer frame de la entrada. */}
           <div
             className="overflow-hidden transition-[max-height,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] origin-top will-change-transform pointer-events-auto"
-            style={{
+            style={isMobile ? undefined : {
               maxHeight: tanda === 1 ? '60vh' : tanda >= 2 ? '24vh' : 0,
               transform: tanda >= 1 ? 'translateY(0)' : 'translateY(48px)',
             }}
@@ -1037,25 +1045,25 @@ export default function HomePage() {
                   title="Enviar foto"
                   subtitle="Hecho · Venta: Señado"
                   orders={groupStampsByOrder(stampsEnviarFoto)}
-                  compact={tanda >= 2}
+                  compact={!isMobile && tanda >= 2}
                 />
                 <SellosColumn
                   title="Esperando pago"
                   subtitle="Hecho · Venta: Foto enviada"
                   orders={groupStampsByOrder(stampsEsperandoPago)}
-                  compact={tanda >= 2}
+                  compact={!isMobile && tanda >= 2}
                 />
                 <SellosColumn
                   title="Para enviar"
                   subtitle="Hecho · Venta: Transferido · Envío: Sin Envío"
                   orders={groupStampsByOrder(stampsParaEnviar)}
-                  compact={tanda >= 2}
+                  compact={!isMobile && tanda >= 2}
                 />
                 <SellosColumn
                   title="Deudores"
                   subtitle="Venta: Deudor"
                   orders={groupStampsByOrder(stampsDeudores)}
-                  compact={tanda >= 2}
+                  compact={!isMobile && tanda >= 2}
                 />
               </div>
             </section>
@@ -1065,7 +1073,7 @@ export default function HomePage() {
               animamos solo max-height + translateY para que el glass de las cards aparezca íntegro. */}
           <div
             className="overflow-hidden transition-[max-height,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] origin-top will-change-transform pointer-events-auto"
-            style={{
+            style={isMobile ? undefined : {
               maxHeight: tanda >= 2 ? '50vh' : 0,
               transform: tanda >= 2 ? 'translateY(0)' : 'translateY(48px)',
             }}
@@ -1077,7 +1085,7 @@ export default function HomePage() {
                   No hay pedidos prioritarios ni con fecha límite pendientes de envío.
                 </p>
               ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-5">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-5 max-md:gap-3">
                   {groupStampsByOrder(priorityStamps).map(({ order, items }) => {
                     const firstItem = items[0];
                     const thumb = firstItem.files?.vectorPreviewUrl || firstItem.files?.baseUrl;
@@ -1122,7 +1130,7 @@ export default function HomePage() {
         </div>
 
         {/* Indicador de tanda actual (puntitos a la derecha) */}
-        <div className="absolute right-6 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-2 pointer-events-auto">
+        <div className="absolute right-6 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-2 pointer-events-auto max-md:hidden">
           {Array.from({ length: TOTAL_TANDAS }).map((_, idx) => (
             <button
               key={idx}
@@ -1170,7 +1178,7 @@ function SellosColumn({ title, subtitle, orders, compact = false }: SellosColumn
           </p>
         ) : (
           <div
-            className="pr-2 overflow-y-auto transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="pr-2 overflow-y-auto transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] max-md:!h-auto max-md:max-h-72"
             style={{ height: compact ? 0 : '10rem' }}
           >
             <div className="space-y-2 text-xs">

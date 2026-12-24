@@ -115,18 +115,18 @@ export function ThumbsRail({ children, className }: Props) {
   return (
     <aside ref={rootRef} className={cn('relative min-h-0 min-w-0', className)}>
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[42%]"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[42%] max-md:hidden"
         style={{ backgroundImage: FADE_TOP }}
         aria-hidden
       />
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[42%]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[42%] max-md:hidden"
         style={{ backgroundImage: FADE_BOTTOM }}
         aria-hidden
       />
       <div
         ref={scrollerRef}
-        className="h-full overflow-y-auto overflow-x-hidden px-2 py-[18%] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="h-full overflow-y-auto overflow-x-hidden px-2 py-[18%] max-md:h-auto max-md:overflow-visible max-md:px-0 max-md:py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div
           ref={gridRef}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '@/lib/supabase/client';
 import { useAuth } from '@/lib/hooks/useAuth';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { isFbTestUser } from '@/lib/auth/access';
 import {
   deleteOrderStickyTask,
@@ -16,6 +17,7 @@ import stickyNoteTaskWorkmateSvg from '@/assets/sticky-notes/sticky-note-task-wo
 const NOTE_SIZE = 82;
 
 export function OrderTasksOverlay() {
+  const isMobile = useIsMobile();
   const location = useLocation();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [tasks, setTasks] = useState<OrderStickyTask[]>([]);
@@ -133,13 +135,18 @@ export function OrderTasksOverlay() {
   return (
     <div
       ref={containerRef}
-      className="pointer-events-none fixed left-20 right-6 top-6 bottom-6 z-[70]"
+      className="pointer-events-none fixed left-20 right-6 top-6 bottom-6 z-[70] max-md:bottom-20 max-md:left-2 max-md:right-2"
       aria-hidden
     >
       {tasks.map((task, idx) => {
         const isDefaultPos = (task.posX ?? 0) === 0 && (task.posY ?? 0) === 0;
-        const left = isDefaultPos ? 60 : task.posX;
-        const top = isDefaultPos ? 60 + idx * 95 : task.posY;
+        let left = isDefaultPos ? 60 : task.posX;
+        let top = isDefaultPos ? 60 + idx * 95 : task.posY;
+        // La posición se guarda desde pantallas grandes: en celular se trae adentro.
+        if (isMobile) {
+          left = Math.max(0, Math.min(left, window.innerWidth - 16 - NOTE_SIZE));
+          top = Math.max(0, Math.min(top, window.innerHeight - 104 - NOTE_SIZE));
+        }
 
         return (
           <div

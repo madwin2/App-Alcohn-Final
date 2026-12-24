@@ -122,7 +122,8 @@ function NotificationRow({
   );
 }
 
-export function NotificationBell() {
+/** `enBarra`: versión de la barra inferior de celular (ícono con texto) en vez del botón flotante. */
+export function NotificationBell({ enBarra = false }: { enBarra?: boolean }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<NotificacionTab>('todas');
@@ -153,7 +154,10 @@ export function NotificationBell() {
         <button
           type="button"
           aria-label="Notificaciones"
-          className={cn(
+          className={enBarra ? cn(
+            'flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none focus-visible:bg-accent/60',
+            open ? 'text-white' : 'text-zinc-400',
+          ) : cn(
             'relative flex h-[52px] w-[52px] items-center justify-center',
             'rounded-full border border-white/10',
             'bg-gradient-to-br from-zinc-900/95 via-black/70 to-black/95',
@@ -161,8 +165,22 @@ export function NotificationBell() {
             'transition-transform duration-200 hover:scale-105 hover:bg-white/[0.06]',
           )}
         >
-          <Bell className="h-5 w-5 text-white" strokeWidth={1.75} />
-          {unreadCount > 0 ? (
+          {enBarra ? (
+            <>
+              <span className="relative">
+                <Bell className="h-[22px] w-[22px]" strokeWidth={1.75} />
+                {unreadCount > 0 ? (
+                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none tabular-nums text-white">
+                    {badgeLabel}
+                  </span>
+                ) : null}
+              </span>
+              Avisos
+            </>
+          ) : (
+            <Bell className="h-5 w-5 text-white" strokeWidth={1.75} />
+          )}
+          {unreadCount > 0 && !enBarra ? (
             <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center">
               {badgePulse ? (
                 <span className="absolute inset-0 rounded-full bg-red-500 animate-ping" />
@@ -179,7 +197,7 @@ export function NotificationBell() {
         align="end"
         sideOffset={12}
         className={cn(
-          'w-[380px] max-h-[70vh] overflow-hidden p-0',
+          'w-[380px] max-h-[70vh] overflow-hidden p-0 max-md:mx-2 max-md:w-[calc(100vw-1rem)]',
           'rounded-[20px] border border-white/10',
           'bg-gradient-to-br from-zinc-900/95 via-black/70 to-black/95',
           'shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] backdrop-blur-sm text-white',
@@ -211,7 +229,7 @@ export function NotificationBell() {
           onValueChange={(value) => setTab(value as NotificacionTab)}
           className="px-3"
         >
-          <TabsList className="mb-1 h-auto w-full justify-start gap-1 bg-transparent p-0">
+          <TabsList className="mb-1 h-auto w-full justify-start gap-1 bg-transparent p-0 max-md:overflow-x-auto">
             {(
               [
                 ['todas', 'Todas'],

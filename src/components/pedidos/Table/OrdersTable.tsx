@@ -21,6 +21,8 @@ import { useSound } from '@/lib/hooks/useSound';
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { DndTableContainer } from './DndTableContainer';
 import { ResizableHeader } from './ResizableHeader';
+import { OrderCardsMobile } from './OrderCardsMobile';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useExpandableRows } from './useExpandableRows';
 import './expand-animations.css';
 import { AddStampDialog } from '../AddStamp/AddStampDialog';
@@ -68,6 +70,7 @@ function OrdersTableInner({ orders, onUpdate, onDelete, onAddStamp, onDeleteStam
   } = useOrdersStore();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState[]>([] as any);
+  const isMobile = useIsMobile();
   const { toast } = useToast();
   const { playSound } = useSound();
   const { toggleRow, isExpanded, isCollapsing, isExpanding } = useExpandableRows();
@@ -99,7 +102,7 @@ function OrdersTableInner({ orders, onUpdate, onDelete, onAddStamp, onDeleteStam
     };
     const onDblClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest('tr[data-row]')) setEditingRow(null);
+      if (!target.closest('[data-row]')) setEditingRow(null);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('dblclick', onDblClickOutside);
@@ -554,16 +557,44 @@ function OrdersTableInner({ orders, onUpdate, onDelete, onAddStamp, onDeleteStam
     enableHiding: false, // Deshabilitar ocultar columnas
   });
 
+  const handleDeleteStampMobile = async (item: OrderItem) => {
+    if (!onDeleteStamp) return;
+    try {
+      await onDeleteStamp(item.id);
+      toast({ title: 'Sello eliminado', description: `Sello "${item.designName}" eliminado del pedido` });
+    } catch {
+      toast({ title: 'Error', description: 'No se pudo eliminar el sello', variant: 'destructive' });
+    }
+  };
+
   const handleRowDoubleClick = (orderId: string) => setEditingRow(orderId);
 
   return (
     <div
-      className={`rounded-md border bg-card transition-opacity duration-150 ${isStale ? 'opacity-70 pointer-events-none' : ''}`}
+      className={`rounded-md border bg-card max-md:border-0 max-md:bg-transparent transition-opacity duration-150 ${isStale ? 'opacity-70 pointer-events-none' : ''}`}
     >
       <DndTableContainer 
         columnIds={columnIds} 
         onReorder={reorderColumns}
       >
+            {isMobile ? (
+              <OrderCardsMobile
+                orders={visibleOrders}
+                columns={tableColumns}
+                subitemColumns={subitemColumns}
+                editingRowId={editingRowId}
+                isExpanded={isExpanded}
+                onToggle={toggleRow}
+                onEdit={setEditingRow}
+                onDownloadHojaAbc={(order, item) => void handleDownloadHojaAbc(order, item)}
+                onAddStamp={onAddStamp ? openAddStamp : undefined}
+                canSumarRegalo={canSumarRegalo}
+                onQuitarLinkAndreani={(id) => void handleQuitarLinkAndreani(id)}
+                onReasignarLinkAndreani={(id) => void handleReasignarLinkAndreani(id)}
+                onDeleteOrder={setOrderToDelete}
+                onDeleteStamp={onDeleteStamp ? (item) => void handleDeleteStampMobile(item) : undefined}
+              />
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
             <thead className="border-b bg-card">
@@ -871,8 +902,9 @@ function OrdersTableInner({ orders, onUpdate, onDelete, onAddStamp, onDeleteStam
           </tbody>
         </table>
       </div>
+            )}
       {hasMoreOrders && (
-        <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
+        <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground max-md:mt-4 max-md:flex-col max-md:gap-3 max-md:border-t-0 max-md:p-0">
           <span>
             Mostrando {visibleOrders.length} de {filteredOrders.length} pedidos
           </span>
@@ -880,6 +912,7 @@ function OrdersTableInner({ orders, onUpdate, onDelete, onAddStamp, onDeleteStam
             type="button"
             variant="outline"
             size="sm"
+            className="max-md:h-11 max-md:w-full"
             onClick={() => setVisibleCount((n) => n + ORDERS_PAGE_SIZE)}
           >
             Cargar más ({Math.min(ORDERS_PAGE_SIZE, filteredOrders.length - visibleCount)})

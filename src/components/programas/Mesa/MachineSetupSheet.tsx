@@ -68,7 +68,7 @@ export function MachineSetupSheet({ open, onOpenChange, machine, machineLabel, s
   const recipes = (['CLASICO', '3MM', 'ALIMENTO'] as const).map((id) => [id, setup.recipes[id]] as const);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent onOpenAutoFocus={(e) => e.preventDefault()} className="w-[440px] overflow-y-auto border-white/10 bg-zinc-950 sm:max-w-[440px]">
+      <SheetContent onOpenAutoFocus={(e) => e.preventDefault()} className="w-[440px] max-md:w-full overflow-y-auto border-white/10 bg-zinc-950 sm:max-w-[440px]">
         <SheetHeader>
           <SheetTitle>Máquina {machineLabel}</SheetTitle>
           <SheetDescription>Se configura una vez y la usan todos los programas de esta máquina.</SheetDescription>

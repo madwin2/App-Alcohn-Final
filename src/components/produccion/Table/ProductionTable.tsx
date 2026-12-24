@@ -15,6 +15,8 @@ import { useToast } from '@/components/ui/use-toast';
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { useProduction } from '@/lib/hooks/useProduction';
 import { DndTableContainer } from './DndTableContainer';
+import { ProductionCardsMobile } from './ProductionCardsMobile';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { ResizableHeader } from './ResizableHeader';
 import { Checkbox } from '@/components/ui/checkbox';
 import { createTask, updateTask, deleteTask, getOrderById } from '@/lib/supabase/services/orders.service';
@@ -74,6 +76,7 @@ export function ProductionTable({ items, onUpdateItem, onRefreshItems, itemCount
   const [rehacerOpen, setRehacerOpen] = useState(false);
   const [rehacerSelloIds, setRehacerSelloIds] = useState<string[]>([]);
   const { toast } = useToast();
+  const isMobile = useIsMobile();
 
   const resolvedItemCountByOrderId = useMemo(() => {
     if (itemCountByOrderId) return itemCountByOrderId;
@@ -720,11 +723,23 @@ export function ProductionTable({ items, onUpdateItem, onRefreshItems, itemCount
   const handleRowDoubleClick = (itemId: string) => setEditingRow(itemId);
 
   return (
-    <div className="rounded-md border bg-card">
+    <div className="rounded-md border bg-card max-md:border-0 max-md:bg-transparent">
       <DndTableContainer 
         columnIds={columnIds} 
         onReorder={reorderColumns}
       >
+            {isMobile ? (
+              <ProductionCardsMobile
+                items={filteredItems}
+                columns={tableColumns}
+                selected={selectedRows}
+                onSelectedChange={setSelectedRows}
+                onDownloadHojaAbc={(item) => void handleDownloadHojaAbc(item)}
+                onUploadBase={openBaseFilePicker}
+                onDownloadBase={(item) => void handleDownloadBase(item)}
+                onDownloadVector={(item) => void handleDownloadVector(item)}
+              />
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
             <thead className="border-b bg-card">
@@ -867,6 +882,7 @@ export function ProductionTable({ items, onUpdateItem, onRefreshItems, itemCount
           </tbody>
         </table>
       </div>
+            )}
       </DndTableContainer>
       <input
         ref={baseFileInputRef}

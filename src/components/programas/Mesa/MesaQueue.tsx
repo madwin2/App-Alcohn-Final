@@ -113,6 +113,8 @@ export function MesaQueue({ queue, misfits, today, disabled, fillPreview, onDrag
                   <li key={s.id} tabIndex={0} aria-selected={on}
                     onPointerDown={(e) => {
                       if (disabled || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || (e.target as HTMLElement).closest('button')) return;
+                      // Con el dedo la cola se desliza; para sumar un sello está el botón «+».
+                      if (e.pointerType === 'touch' && window.matchMedia('(max-width: 767.98px)').matches) return;
                       e.preventDefault();
                       hidePreview();
                       onDragStart(s);
@@ -131,12 +133,12 @@ export function MesaQueue({ queue, misfits, today, disabled, fillPreview, onDrag
                     onPointerEnter={(e) => { onHover(s); showPreview(s, e.currentTarget); }}
                     onFocus={(e) => { onHover(s); showPreview(s, e.currentTarget); }}
                     onBlur={() => { onHover(null); hidePreview(); }}
-                    className={cn(FOCUS, 'group flex touch-none select-none items-center gap-2.5 rounded-2xl px-2 py-2',
+                    className={cn(FOCUS, 'group flex touch-none max-md:touch-pan-y select-none items-center gap-2.5 rounded-2xl px-2 py-2',
                       on ? 'bg-white/[0.08]' : !disabled && 'hover:bg-white/[0.04]', !disabled && 'cursor-grab')}
                   >
                     <button type="button" onClick={() => toggle(s, false)} aria-label={on ? `Quitar ${s.designName} de la selección` : `Elegir ${s.designName}`}
                       className={cn(FOCUS, 'flex size-5 shrink-0 items-center justify-center rounded-md border transition',
-                        on ? 'border-white bg-white text-zinc-950' : 'border-white/25 text-transparent', !on && !selecting && 'opacity-0 group-hover:opacity-100 group-focus:opacity-100')}>
+                        on ? 'border-white bg-white text-zinc-950' : 'border-white/25 text-transparent', !on && !selecting && 'opacity-0 max-md:opacity-100 group-hover:opacity-100 group-focus:opacity-100')}>
                       <Check className="size-3.5" />
                     </button>
                     <Thumb s={s} />

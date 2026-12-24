@@ -75,7 +75,7 @@ export default function PedidosPage() {
   return (
     <AppMain>
         {/* Header */}
-        <div className="border-b bg-background p-6">
+        <div className="border-b bg-background p-6 max-md:px-4 max-md:py-4">
           {(!loading || orders.length > 0) && !error && (
             <OrdersHeader
               orders={deferredOrders}
@@ -92,7 +92,7 @@ export default function PedidosPage() {
         </div>
 
         {/* Table */}
-        <div className="flex-1 p-6 overflow-hidden">
+        <div className="flex-1 p-6 overflow-hidden max-md:px-3 max-md:py-4">
           {loading && orders.length === 0 ? (
             <div className="flex items-center justify-center h-full">
               <p className="text-muted-foreground">Cargando órdenes...</p>

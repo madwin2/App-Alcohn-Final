@@ -249,7 +249,7 @@ export default function InnovacionPage() {
 
   return (
     <InnovacionPageLayout>
-      <main className="flex min-h-screen flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 ml-0">
+      <main className="flex min-h-screen flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 ml-0 max-md:pb-[calc(5rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6">
           <InnovationHeader
             onOpenArea={() => setAreaModalOpen(true)}

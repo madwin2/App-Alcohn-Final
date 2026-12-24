@@ -47,7 +47,7 @@ export default function ProduccionPage() {
   return (
     <AppMain className="flex flex-col">
         {/* Header */}
-        <div className="border-b bg-background p-6">
+        <div className="border-b bg-background p-6 max-md:px-4 max-md:py-4">
           {!loading && !error && (
             <ProductionHeader
               items={items}
@@ -58,7 +58,7 @@ export default function ProduccionPage() {
         </div>
 
         {/* Table */}
-        <div className="flex-1 p-6 overflow-hidden">
+        <div className="flex-1 p-6 overflow-hidden max-md:px-3 max-md:py-4">
           {loading ? (
             <div className="flex items-center justify-center h-full">
               <p className="text-muted-foreground">Cargando items de producción...</p>

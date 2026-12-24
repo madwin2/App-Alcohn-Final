@@ -161,7 +161,7 @@ export function MesaActionBar({
       <p className="min-w-[14rem] flex-1 text-[13px] text-zinc-300" aria-live="polite">{status}</p>
       {mustSave && !fabricated && !locked ? <span className="hidden items-center gap-1 text-[12px] text-zinc-400 xl:flex"><Kbd>Ctrl</Kbd><Kbd>S</Kbd></span> : null}
       {/* Lugar a la derecha: los botones flotantes de ayuda y avisos tapaban la acción. */}
-      <span className="ml-auto flex flex-wrap items-center gap-2 pr-14">
+      <span className="ml-auto flex flex-wrap items-center gap-2 pr-14 max-md:ml-0 max-md:w-full max-md:pr-0 max-md:[&>button]:flex-1">
         {canStart && !startPrimary ? startButton(PILL_SOFT) : null}
         {action}
         {canStart && startPrimary ? startButton(PILL_PRIMARY) : null}

@@ -169,7 +169,7 @@ export default function StockPage() {
 
   return (
     <AppMain className="flex flex-col">
-        <div className="border-b bg-background p-6">
+        <div className="border-b bg-background p-6 max-md:p-4">
           <h1 className="text-2xl font-semibold">Stock</h1>
           <p className="text-sm text-muted-foreground mt-1">
             El necesario suma insumos de pedidos no enviados de los últimos 60 días (o deudores) que
@@ -178,7 +178,7 @@ export default function StockPage() {
           </p>
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="p-6 space-y-4 max-md:p-3">
           <BronceStockPanel />
 
           <div className="rounded-xl border bg-card overflow-hidden">
@@ -189,7 +189,7 @@ export default function StockPage() {
                   Se registra al marcar un sello como Hecho (largo + 0,8 cm de corte). Rehacer cuenta de nuevo.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:flex-nowrap max-md:justify-between">
                 <Button type="button" size="icon" variant="outline" onClick={() => shiftMes(-1)}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>

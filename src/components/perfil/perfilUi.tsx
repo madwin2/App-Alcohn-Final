@@ -59,7 +59,7 @@ export function Contador({ n, className }: { n: number; className?: string }) {
 /** Pestañas tipo píldora (mismas que Economía). */
 export function PillTabsList({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className="-mx-1 overflow-x-auto px-1">
+    <div className="-mx-1 overflow-x-auto px-1 max-md:[scrollbar-width:none]">
       <TabsList className={cn('h-auto gap-0.5 rounded-full bg-white/[0.05] p-1', className)}>{children}</TabsList>
     </div>
   );

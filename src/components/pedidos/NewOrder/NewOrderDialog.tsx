@@ -388,7 +388,7 @@ export function NewOrderDialog({
         </div>
       ) : (
         <Dialog open={open} onOpenChange={onOpenChange}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-8 border border-white/20 shadow-[0_0_80px_rgba(255,255,255,0.075),0_0_150px_rgba(255,255,255,0.05),0_0_220px_rgba(255,255,255,0.025)]">
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-8 max-md:p-4 border border-white/20 shadow-[0_0_80px_rgba(255,255,255,0.075),0_0_150px_rgba(255,255,255,0.05),0_0_220px_rgba(255,255,255,0.025)]">
             <DialogHeader className="pb-6 border-b">
               <DialogTitle className="text-xl">{title}</DialogTitle>
             </DialogHeader>

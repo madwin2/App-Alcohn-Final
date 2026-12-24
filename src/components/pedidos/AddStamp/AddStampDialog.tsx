@@ -397,7 +397,7 @@ export function AddStampDialog({ open, onOpenChange, order, onAddStamp, forceGif
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-8">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-8 max-md:p-4">
         <DialogHeader className="pb-6">
           <DialogTitle className="text-xl">
             {forceGift ? 'Sumar regalo al pedido' : 'Agregar Ítem al Pedido'}

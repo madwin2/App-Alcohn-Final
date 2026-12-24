@@ -79,9 +79,9 @@ export function HomeUserDock({ users, currentUserId, className }: HomeUserDockPr
   if (users.length === 0) return null;
 
   return (
-    <div className={cn('flex justify-center min-h-[120px] items-end overflow-visible', className)}>
+    <div className={cn('flex justify-center min-h-[120px] items-end overflow-visible max-md:min-h-0', className)}>
       <div
-        className="flex items-end justify-center gap-3 px-8 py-2 rounded-full border-2 border-white/15 bg-black/40 shadow-[0_0_40px_rgba(0,0,0,0.6)] backdrop-blur-sm overflow-visible"
+        className="flex items-end justify-center gap-3 px-8 py-2 max-md:gap-2 max-md:px-4 rounded-full border-2 border-white/15 bg-black/40 shadow-[0_0_40px_rgba(0,0,0,0.6)] backdrop-blur-sm overflow-visible"
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
       >
@@ -104,7 +104,7 @@ export function HomeUserDock({ users, currentUserId, className }: HomeUserDockPr
               role={currentUserId && u.id === currentUserId ? 'link' : undefined}
               tabIndex={currentUserId && u.id === currentUserId ? 0 : undefined}
               style={{ width: BASE_SIZE, height: BASE_SIZE, clipPath: 'circle(50%)' }}
-              className="relative shrink-0 origin-bottom overflow-hidden cursor-pointer bg-transparent will-change-transform"
+              className="relative shrink-0 max-md:!h-12 max-md:!w-12 origin-bottom overflow-hidden cursor-pointer bg-transparent will-change-transform"
               onClick={() => {
                 if (currentUserId && u.id === currentUserId) {
                   navigate('/perfil');

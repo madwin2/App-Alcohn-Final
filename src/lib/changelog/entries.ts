@@ -17,6 +17,7 @@ import {
   Ruler,
   RefreshCw,
   Search,
+  Smartphone,
   Type,
   Truck,
   Unlock,
@@ -1905,6 +1906,24 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
         heading: 'Si algo salió mal, queda el motivo',
         body: 'Al marcar un sello como Retocar o Rehacer desde Programas, la app te pregunta por qué. Los Rehacer quedan en Errores y se le avisa al cliente, igual que desde Pedidos.',
         icon: AlertTriangle,
+      },
+    ],
+  },
+  {
+    id: 104,
+    date: '2026-12-24',
+    title: 'La app en el celular',
+    version: '2.21',
+    slides: [
+      {
+        heading: 'La app, cómoda en el celular',
+        body: 'Ahora hay una barra abajo con Inicio, Pedidos, Producción y Avisos. Tocá Más para ver el resto de las pantallas. En la computadora no cambia nada.',
+        icon: Smartphone,
+      },
+      {
+        heading: 'Pedidos y Producción en tarjetas',
+        body: 'En el celular cada pedido es una tarjeta: tocá Detalle para ver todo y los tres puntitos para las opciones que en la computadora están en el clic derecho.',
+        icon: MousePointerClick,
       },
     ],
   },
